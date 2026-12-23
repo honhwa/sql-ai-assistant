@@ -1,0 +1,712 @@
+[
+ {
+  "id": "brands-without-products",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "Which brands have no products? Return BrandName.",
+  "gold": "SELECT b.BrandName FROM dbo.Brands b WHERE NOT EXISTS (SELECT 1 FROM dbo.Products p WHERE p.BrandId=b.BrandId)",
+  "wrong": "SELECT BrandName FROM dbo.Brands WHERE BrandId NOT IN (SELECT BrandId FROM dbo.Products)",
+  "db": "market"
+ },
+ {
+  "id": "completed-orders-per-store",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "For every store, show StoreName and its number of completed orders. Include stores that have none, with 0.",
+  "gold": "SELECT s.StoreName, COUNT(o.OrderId) FROM dbo.Stores s LEFT JOIN dbo.Orders o ON o.StoreId=s.StoreId AND o.Status='Completed' GROUP BY s.StoreId,s.StoreName",
+  "wrong": "SELECT s.StoreName, COUNT(*) FROM dbo.Stores s LEFT JOIN dbo.Orders o ON o.StoreId=s.StoreId WHERE o.Status='Completed' GROUP BY s.StoreName",
+  "db": "market"
+ },
+ {
+  "id": "online-versus-store",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "Orders with no store were placed online. For completed orders, return Channel ('Online' or 'Store'), the number of orders, and total net revenue. A line's net amount is quantity times unit price, less its discount percent. Round revenue to 2 decimals. Count orders that have no lines too.",
+  "gold": "SELECT CASE WHEN o.StoreId IS NULL THEN 'Online' ELSE 'Store' END, COUNT(DISTINCT o.OrderId), ROUND(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0),2) FROM dbo.Orders o LEFT JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY CASE WHEN o.StoreId IS NULL THEN 'Online' ELSE 'Store' END",
+  "wrong": "SELECT CASE WHEN o.StoreId IS NULL THEN 'Online' ELSE 'Store' END, COUNT(*), ROUND(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0),2) FROM dbo.Orders o LEFT JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY CASE WHEN o.StoreId IS NULL THEN 'Online' ELSE 'Store' END",
+  "db": "market"
+ },
+ {
+  "id": "referred-before-referrer",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "Find customers who joined before the customer who referred them. Return the customer's CustomerId and the referrer's CustomerId.",
+  "gold": "SELECT c.CustomerId, r.CustomerId FROM dbo.Customers c JOIN dbo.Customers r ON r.CustomerId=c.ReferredBy WHERE c.JoinedOn<r.JoinedOn",
+  "wrong": "SELECT c.CustomerId, r.CustomerId FROM dbo.Customers c JOIN dbo.Customers r ON c.CustomerId=r.ReferredBy WHERE c.JoinedOn<r.JoinedOn",
+  "db": "market"
+ },
+ {
+  "id": "namesake-pairs",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "List every pair of different customers who share the same full name. Show each pair once: the lower CustomerId, then the higher CustomerId, then the name.",
+  "gold": "SELECT a.CustomerId,b.CustomerId,a.FullName FROM dbo.Customers a JOIN dbo.Customers b ON a.FullName=b.FullName AND a.CustomerId<b.CustomerId",
+  "wrong": "SELECT a.CustomerId,b.CustomerId,a.FullName FROM dbo.Customers a JOIN dbo.Customers b ON a.FullName=b.FullName AND a.CustomerId<>b.CustomerId",
+  "db": "market"
+ },
+ {
+  "id": "returns-by-reason",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "For each return reason, show the total units returned and the value refunded, rounded to 2 decimals. The value of a return is the returned quantity times what was charged per unit on that order line, after the line's discount percent.",
+  "gold": "SELECT r.Reason,SUM(r.Quantity),ROUND(SUM(r.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0),2) FROM dbo.Returns r JOIN dbo.OrderLines l ON l.OrderId=r.OrderId AND l.LineNumber=r.LineNumber GROUP BY r.Reason",
+  "wrong": "SELECT r.Reason,SUM(r.Quantity),ROUND(SUM(r.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0),2) FROM dbo.Returns r JOIN dbo.OrderLines l ON l.OrderId=r.OrderId GROUP BY r.Reason",
+  "db": "market"
+ },
+ {
+  "id": "ordered-at-every-store",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "Which customers have placed an order, of any status, at every store that has ever had an order? Return CustomerId.",
+  "gold": "SELECT CustomerId FROM dbo.Orders WHERE StoreId IS NOT NULL GROUP BY CustomerId HAVING COUNT(DISTINCT StoreId)=(SELECT COUNT(DISTINCT StoreId) FROM dbo.Orders)",
+  "wrong": "SELECT CustomerId FROM dbo.Orders GROUP BY CustomerId HAVING COUNT(DISTINCT StoreId)=(SELECT COUNT(*) FROM dbo.Stores)",
+  "db": "market"
+ },
+ {
+  "id": "pro-but-never-basic",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "Which products have been ordered by at least one Pro customer but never by a Basic customer in June 2025? Use orders placed that month, except cancelled ones. Return ProductId.",
+  "gold": "SELECT l.ProductId FROM dbo.OrderLines l JOIN dbo.Orders o ON o.OrderId=l.OrderId JOIN dbo.Customers c ON c.CustomerId=o.CustomerId WHERE o.Status<>'Cancelled' AND o.PlacedAt>='2025-06-01' AND o.PlacedAt<'2025-07-01' GROUP BY l.ProductId HAVING SUM(CASE WHEN c.Tier='Pro' THEN 1 ELSE 0 END)>0 AND SUM(CASE WHEN c.Tier='Basic' THEN 1 ELSE 0 END)=0",
+  "wrong": "SELECT DISTINCT l.ProductId FROM dbo.OrderLines l JOIN dbo.Orders o ON o.OrderId=l.OrderId JOIN dbo.Customers c ON c.CustomerId=o.CustomerId WHERE o.Status<>'Cancelled' AND o.PlacedAt>='2025-06-01' AND o.PlacedAt<'2025-07-01' AND c.Tier='Pro' AND c.Tier<>'Basic'",
+  "db": "market"
+ },
+ {
+  "id": "bought-together",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "Which pair of different products appears together in the most orders? Count each order once per pair, whatever its status. Return the lower ProductId, the higher ProductId and the number of orders. If pairs tie for the most, return all of them.",
+  "gold": "SELECT TOP (1) WITH TIES a.ProductId,b.ProductId,COUNT(DISTINCT a.OrderId) FROM dbo.OrderLines a JOIN dbo.OrderLines b ON b.OrderId=a.OrderId AND a.ProductId<b.ProductId GROUP BY a.ProductId,b.ProductId ORDER BY COUNT(DISTINCT a.OrderId) DESC",
+  "wrong": "SELECT TOP (1) a.ProductId,b.ProductId,COUNT(*) FROM dbo.OrderLines a JOIN dbo.OrderLines b ON b.OrderId=a.OrderId AND a.ProductId<b.ProductId GROUP BY a.ProductId,b.ProductId ORDER BY COUNT(*) DESC",
+  "db": "market"
+ },
+ {
+  "id": "reviewed-without-buying",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "How many distinct customer and product combinations were reviewed although that customer never had a completed order containing that product? Return one number.",
+  "gold": "SELECT COUNT(*) FROM (SELECT DISTINCT CustomerId,ProductId FROM dbo.Reviews r WHERE NOT EXISTS (SELECT 1 FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.CustomerId=r.CustomerId AND l.ProductId=r.ProductId AND o.Status='Completed')) x",
+  "wrong": "SELECT COUNT(*) FROM dbo.Reviews r WHERE NOT EXISTS (SELECT 1 FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.CustomerId=r.CustomerId AND l.ProductId=r.ProductId AND o.Status='Completed')",
+  "db": "market"
+ },
+ {
+  "id": "orders-without-lines",
+  "skill": "Joins and keys",
+  "type": "sql",
+  "question": "Which orders have no order lines? Return OrderId and Status.",
+  "gold": "SELECT OrderId,Status FROM dbo.Orders o WHERE NOT EXISTS (SELECT 1 FROM dbo.OrderLines l WHERE l.OrderId=o.OrderId)",
+  "wrong": "SELECT o.OrderId,o.Status FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE l.OrderId IS NULL",
+  "db": "market"
+ },
+ {
+  "id": "underpaid-orders",
+  "skill": "Double counting",
+  "type": "sql",
+  "question": "Which completed orders were paid less than they cost by more than 1.00? A line's net amount is quantity times unit price, less its discount percent. An order's cost is the total of its lines. Some orders have several payments. Return OrderId, the cost and the amount paid, both rounded to 2 decimals.",
+  "gold": "WITH n AS (SELECT OrderId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.OrderLines l GROUP BY OrderId), p AS (SELECT OrderId,SUM(Amount) Paid FROM dbo.Payments GROUP BY OrderId) SELECT o.OrderId,ROUND(n.Net,2),ROUND(ISNULL(p.Paid,0),2) FROM dbo.Orders o JOIN n ON n.OrderId=o.OrderId LEFT JOIN p ON p.OrderId=o.OrderId WHERE o.Status='Completed' AND n.Net-ISNULL(p.Paid,0)>1",
+  "wrong": "SELECT o.OrderId,ROUND(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0),2),ROUND(SUM(p.Amount),2) FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId JOIN dbo.Payments p ON p.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY o.OrderId HAVING SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0)-SUM(p.Amount)>1",
+  "db": "market"
+ },
+ {
+  "id": "monthly-revenue-and-shipments",
+  "skill": "Double counting",
+  "type": "sql",
+  "question": "For each month in which completed orders were placed, show the month as yyyy-MM, their net revenue rounded to 2 decimals, and how many shipments those orders had. A line's net amount is quantity times unit price, less its discount percent. An order can have several lines and several shipments.",
+  "gold": "SELECT CONVERT(char(7),o.PlacedAt,126),ROUND(SUM(n.Net),2),SUM(ISNULL(s.C,0)) FROM dbo.Orders o LEFT JOIN (SELECT OrderId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.OrderLines l GROUP BY OrderId) n ON n.OrderId=o.OrderId LEFT JOIN (SELECT OrderId,COUNT(*) C FROM dbo.Shipments GROUP BY OrderId) s ON s.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY CONVERT(char(7),o.PlacedAt,126)",
+  "wrong": "SELECT CONVERT(char(7),o.PlacedAt,126),ROUND(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0),2),COUNT(DISTINCT s.ShipmentId) FROM dbo.Orders o LEFT JOIN dbo.OrderLines l ON l.OrderId=o.OrderId LEFT JOIN dbo.Shipments s ON s.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY CONVERT(char(7),o.PlacedAt,126)",
+  "db": "market"
+ },
+ {
+  "id": "average-order-value-by-tier",
+  "skill": "Double counting",
+  "type": "sql",
+  "question": "For each customer tier, what is the average net value of a completed order? A line's net amount is quantity times unit price, less its discount percent. An order's value is the total of its lines. Leave out orders with no lines. Return Tier and the average, rounded to 2 decimals.",
+  "gold": "SELECT Tier,ROUND(AVG(Net),2) FROM (SELECT c.Tier,o.OrderId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Orders o JOIN dbo.Customers c ON c.CustomerId=o.CustomerId JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY c.Tier,o.OrderId) x GROUP BY Tier",
+  "wrong": "SELECT c.Tier,ROUND(AVG(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0),2) FROM dbo.Orders o JOIN dbo.Customers c ON c.CustomerId=o.CustomerId JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY c.Tier",
+  "db": "market"
+ },
+ {
+  "id": "brand-rating-and-units",
+  "skill": "Double counting",
+  "type": "sql",
+  "question": "For each brand that has products, show BrandName, the average review rating across all reviews of its products (rounded to 2 decimals) and the units sold in completed orders.",
+  "gold": "SELECT b.BrandName,(SELECT ROUND(AVG(1.0*r.Rating),2) FROM dbo.Reviews r JOIN dbo.Products p ON p.ProductId=r.ProductId WHERE p.BrandId=b.BrandId),(SELECT ISNULL(SUM(l.Quantity),0) FROM dbo.OrderLines l JOIN dbo.Orders o ON o.OrderId=l.OrderId JOIN dbo.Products p ON p.ProductId=l.ProductId WHERE p.BrandId=b.BrandId AND o.Status='Completed') FROM dbo.Brands b WHERE EXISTS (SELECT 1 FROM dbo.Products p WHERE p.BrandId=b.BrandId)",
+  "wrong": "SELECT b.BrandName,ROUND(AVG(1.0*r.Rating),2),SUM(l.Quantity) FROM dbo.Brands b JOIN dbo.Products p ON p.BrandId=b.BrandId JOIN dbo.Reviews r ON r.ProductId=p.ProductId JOIN dbo.OrderLines l ON l.ProductId=p.ProductId JOIN dbo.Orders o ON o.OrderId=l.OrderId WHERE o.Status='Completed' GROUP BY b.BrandName",
+  "db": "market"
+ },
+ {
+  "id": "product-return-rate",
+  "skill": "Double counting",
+  "type": "sql",
+  "question": "Which products have more than 12 percent of their units returned? Compare units returned with units ordered, using completed orders only. A line can have more than one return. Return ProductId, units ordered, units returned and the return rate in percent, rounded to 1 decimal.",
+  "gold": "WITH r AS (SELECT OrderId,LineNumber,SUM(Quantity) Q FROM dbo.Returns GROUP BY OrderId,LineNumber) SELECT l.ProductId,SUM(l.Quantity),SUM(ISNULL(r.Q,0)),ROUND(100.0*SUM(ISNULL(r.Q,0))/SUM(l.Quantity),1) FROM dbo.OrderLines l JOIN dbo.Orders o ON o.OrderId=l.OrderId LEFT JOIN r ON r.OrderId=l.OrderId AND r.LineNumber=l.LineNumber WHERE o.Status='Completed' GROUP BY l.ProductId HAVING 100.0*SUM(ISNULL(r.Q,0))/SUM(l.Quantity)>12",
+  "wrong": "SELECT l.ProductId,SUM(l.Quantity),SUM(ISNULL(r.Quantity,0)),ROUND(100.0*SUM(ISNULL(r.Quantity,0))/SUM(l.Quantity),1) FROM dbo.OrderLines l JOIN dbo.Orders o ON o.OrderId=l.OrderId LEFT JOIN dbo.Returns r ON r.OrderId=l.OrderId AND r.LineNumber=l.LineNumber WHERE o.Status='Completed' GROUP BY l.ProductId HAVING 100.0*SUM(ISNULL(r.Quantity,0))/SUM(l.Quantity)>12",
+  "db": "market"
+ },
+ {
+  "id": "payment-method-share",
+  "skill": "Double counting",
+  "type": "sql",
+  "question": "What percentage of all money paid came through each payment method? Return Method and the percentage, rounded to 1 decimal.",
+  "gold": "SELECT Method,ROUND(100.0*SUM(Amount)/SUM(SUM(Amount)) OVER (),1) FROM dbo.Payments GROUP BY Method",
+  "wrong": "SELECT Method,ROUND(100.0*COUNT(*)/SUM(COUNT(*)) OVER (),1) FROM dbo.Payments GROUP BY Method",
+  "db": "market"
+ },
+ {
+  "id": "customers-per-store",
+  "skill": "Double counting",
+  "type": "sql",
+  "question": "For each store that has had orders, show StoreName, the number of orders, the number of different customers, and the number of different products ordered there. Use all orders.",
+  "gold": "SELECT s.StoreName,COUNT(DISTINCT o.OrderId),COUNT(DISTINCT o.CustomerId),COUNT(DISTINCT l.ProductId) FROM dbo.Stores s JOIN dbo.Orders o ON o.StoreId=s.StoreId LEFT JOIN dbo.OrderLines l ON l.OrderId=o.OrderId GROUP BY s.StoreId,s.StoreName",
+  "wrong": "SELECT s.StoreName,COUNT(o.OrderId),COUNT(DISTINCT o.CustomerId),COUNT(DISTINCT l.ProductId) FROM dbo.Stores s JOIN dbo.Orders o ON o.StoreId=s.StoreId LEFT JOIN dbo.OrderLines l ON l.OrderId=o.OrderId GROUP BY s.StoreId,s.StoreName",
+  "db": "market"
+ },
+ {
+  "id": "frequent-cancellers",
+  "skill": "Grouping",
+  "type": "sql",
+  "question": "Which customers have cancelled at least 6 orders? Return CustomerId and the number cancelled.",
+  "gold": "SELECT CustomerId,COUNT(*) FROM dbo.Orders WHERE Status='Cancelled' GROUP BY CustomerId HAVING COUNT(*)>=6",
+  "wrong": "SELECT CustomerId,COUNT(*) FROM dbo.Orders GROUP BY CustomerId HAVING COUNT(*)>=6 AND MAX(Status)='Cancelled'",
+  "db": "market"
+ },
+ {
+  "id": "email-coverage-by-tier",
+  "skill": "Grouping",
+  "type": "sql",
+  "question": "For each tier, show Tier, the number of customers, how many have an email address, and the percentage that have none, rounded to 1 decimal.",
+  "gold": "SELECT Tier,COUNT(*),COUNT(Email),ROUND(100.0*(COUNT(*)-COUNT(Email))/COUNT(*),1) FROM dbo.Customers GROUP BY Tier",
+  "wrong": "SELECT Tier,COUNT(*),COUNT(Email),ROUND(100*(COUNT(*)-COUNT(Email))/COUNT(*),1) FROM dbo.Customers GROUP BY Tier",
+  "db": "market"
+ },
+ {
+  "id": "pricey-categories",
+  "skill": "Grouping",
+  "type": "sql",
+  "question": "Which categories have an average list price above the average list price of all products? Ignore retired products everywhere, meaning any product with a RetiredOn date. Return CategoryName and its average, rounded to 2 decimals.",
+  "gold": "SELECT c.CategoryName,ROUND(AVG(p.ListPrice),2) FROM dbo.Products p JOIN dbo.Categories c ON c.CategoryId=p.CategoryId WHERE p.RetiredOn IS NULL GROUP BY c.CategoryId,c.CategoryName HAVING AVG(p.ListPrice)>(SELECT AVG(ListPrice) FROM dbo.Products WHERE RetiredOn IS NULL)",
+  "wrong": "SELECT c.CategoryName,ROUND(AVG(p.ListPrice),2) FROM dbo.Products p JOIN dbo.Categories c ON c.CategoryId=p.CategoryId GROUP BY c.CategoryId,c.CategoryName HAVING AVG(p.ListPrice)>(SELECT AVG(ListPrice) FROM dbo.Products)",
+  "db": "market"
+ },
+ {
+  "id": "every-quarter-of-2024",
+  "skill": "Grouping",
+  "type": "sql",
+  "question": "Which customers placed at least one completed order in every quarter of 2024? Return CustomerId.",
+  "gold": "SELECT CustomerId FROM dbo.Orders WHERE Status='Completed' AND PlacedAt>='2024-01-01' AND PlacedAt<'2025-01-01' GROUP BY CustomerId HAVING COUNT(DISTINCT DATEPART(quarter,PlacedAt))=4",
+  "wrong": "SELECT CustomerId FROM dbo.Orders WHERE Status='Completed' GROUP BY CustomerId HAVING COUNT(DISTINCT DATEPART(quarter,PlacedAt))=4",
+  "db": "market"
+ },
+ {
+  "id": "deepest-price-cuts",
+  "skill": "Grouping",
+  "type": "sql",
+  "question": "Which products have ever been sold for less than 66 percent of their current list price on an order line, before any discount percent? Return ProductId and the lowest unit price charged.",
+  "gold": "SELECT p.ProductId,MIN(l.UnitPrice) FROM dbo.Products p JOIN dbo.OrderLines l ON l.ProductId=p.ProductId GROUP BY p.ProductId,p.ListPrice HAVING MIN(l.UnitPrice)<0.66*p.ListPrice",
+  "wrong": "SELECT p.ProductId,MIN(l.UnitPrice) FROM dbo.Products p JOIN dbo.OrderLines l ON l.ProductId=p.ProductId GROUP BY p.ProductId,p.ListPrice HAVING AVG(l.UnitPrice)<0.66*p.ListPrice",
+  "db": "market"
+ },
+ {
+  "id": "discount-bands",
+  "skill": "Grouping",
+  "type": "sql",
+  "question": "Group all order lines into discount bands: 'None' for 0, 'Small' for 1 to 10 percent, 'Large' for more than 10 percent. Return the columns DiscountBand, LineCount and Units, largest LineCount first.",
+  "gold": "SELECT v.DiscountBand,COUNT(*) AS LineCount,SUM(Quantity) AS Units FROM dbo.OrderLines CROSS APPLY (SELECT CASE WHEN DiscountPct=0 THEN 'None' WHEN DiscountPct<=10 THEN 'Small' ELSE 'Large' END) v(DiscountBand) GROUP BY v.DiscountBand ORDER BY LineCount DESC",
+  "wrong": "SELECT v.DiscountBand,COUNT(*) AS LineCount,SUM(Quantity) AS Units FROM dbo.OrderLines CROSS APPLY (SELECT CASE WHEN DiscountPct=0 THEN 'None' WHEN DiscountPct<10 THEN 'Small' ELSE 'Large' END) v(DiscountBand) GROUP BY v.DiscountBand ORDER BY LineCount DESC",
+  "ordered": true,
+  "names": true,
+  "db": "market"
+ },
+ {
+  "id": "median-order-value",
+  "skill": "Grouping",
+  "type": "sql",
+  "question": "What is the median net value of completed orders that have lines? A line's net amount is quantity times unit price, less its discount percent. An order's value is the total of its lines. If there is an even number of orders, average the middle two. Return one number rounded to 2 decimals.",
+  "gold": "SELECT DISTINCT ROUND(CAST(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY Net) OVER () AS decimal(18,6)),2) FROM (SELECT o.OrderId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY o.OrderId) x",
+  "wrong": "SELECT ROUND(AVG(Net),2) FROM (SELECT o.OrderId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY o.OrderId) x",
+  "db": "market"
+ },
+ {
+  "id": "rating-grid",
+  "skill": "Grouping",
+  "type": "sql",
+  "question": "Build a grid of review counts per brand. Columns: BrandName, Stars1, Stars2, Stars3, Stars4, Stars5. Include every brand, with 0 where there are no reviews. Sort by BrandName.",
+  "gold": "SELECT b.BrandName,COUNT(CASE WHEN r.Rating=1 THEN 1 END) AS Stars1,COUNT(CASE WHEN r.Rating=2 THEN 1 END) AS Stars2,COUNT(CASE WHEN r.Rating=3 THEN 1 END) AS Stars3,COUNT(CASE WHEN r.Rating=4 THEN 1 END) AS Stars4,COUNT(CASE WHEN r.Rating=5 THEN 1 END) AS Stars5 FROM dbo.Brands b LEFT JOIN dbo.Products p ON p.BrandId=b.BrandId LEFT JOIN dbo.Reviews r ON r.ProductId=p.ProductId GROUP BY b.BrandId,b.BrandName ORDER BY b.BrandName",
+  "wrong": "SELECT b.BrandName,COUNT(CASE WHEN r.Rating=1 THEN 1 END) AS Stars1,COUNT(CASE WHEN r.Rating=2 THEN 1 END) AS Stars2,COUNT(CASE WHEN r.Rating=3 THEN 1 END) AS Stars3,COUNT(CASE WHEN r.Rating=4 THEN 1 END) AS Stars4,COUNT(CASE WHEN r.Rating=5 THEN 1 END) AS Stars5 FROM dbo.Brands b JOIN dbo.Products p ON p.BrandId=b.BrandId JOIN dbo.Reviews r ON r.ProductId=p.ProductId GROUP BY b.BrandId,b.BrandName ORDER BY b.BrandName",
+  "ordered": true,
+  "names": true,
+  "db": "market"
+ },
+ {
+  "id": "priciest-per-category",
+  "skill": "Ranking and ties",
+  "type": "sql",
+  "question": "What is the most expensive product in each category, by list price? If products tie, return all of them. Return CategoryName, ProductName and ListPrice.",
+  "gold": "SELECT CategoryName,ProductName,ListPrice FROM (SELECT c.CategoryName,p.ProductName,p.ListPrice,RANK() OVER (PARTITION BY p.CategoryId ORDER BY p.ListPrice DESC) k FROM dbo.Products p JOIN dbo.Categories c ON c.CategoryId=p.CategoryId) x WHERE k=1",
+  "wrong": "SELECT CategoryName,ProductName,ListPrice FROM (SELECT c.CategoryName,p.ProductName,p.ListPrice,ROW_NUMBER() OVER (PARTITION BY p.CategoryId ORDER BY p.ListPrice DESC) k FROM dbo.Products p JOIN dbo.Categories c ON c.CategoryId=p.CategoryId) x WHERE k=1",
+  "db": "market"
+ },
+ {
+  "id": "third-highest-price",
+  "skill": "Ranking and ties",
+  "type": "sql",
+  "question": "Which products have the third-highest list price? Products with the same price share a place, and no place is skipped after a tie. Return ProductId and ListPrice.",
+  "gold": "SELECT ProductId,ListPrice FROM (SELECT ProductId,ListPrice,DENSE_RANK() OVER (ORDER BY ListPrice DESC) k FROM dbo.Products) x WHERE k=3",
+  "wrong": "SELECT ProductId,ListPrice FROM (SELECT ProductId,ListPrice,RANK() OVER (ORDER BY ListPrice DESC) k FROM dbo.Products) x WHERE k=3",
+  "db": "market"
+ },
+ {
+  "id": "top-three-customers-per-tier",
+  "skill": "Ranking and ties",
+  "type": "sql",
+  "question": "Who are the top 3 customers in each tier by net revenue from completed orders? A line's net amount is quantity times unit price, less its discount percent. Use standard ranking, so ties share a place. Return Tier, the place, CustomerId and revenue rounded to 2 decimals.",
+  "gold": "SELECT Tier,k,CustomerId,ROUND(Net,2) FROM (SELECT c.Tier,c.CustomerId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net,RANK() OVER (PARTITION BY c.Tier ORDER BY SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) DESC) k FROM dbo.Customers c JOIN dbo.Orders o ON o.CustomerId=c.CustomerId JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY c.Tier,c.CustomerId) x WHERE k<=3",
+  "wrong": "SELECT Tier,k,CustomerId,ROUND(Net,2) FROM (SELECT c.Tier,c.CustomerId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net,RANK() OVER (PARTITION BY c.Tier ORDER BY SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) DESC) k FROM dbo.Customers c JOIN dbo.Orders o ON o.CustomerId=c.CustomerId JOIN dbo.OrderLines l ON l.OrderId=o.OrderId GROUP BY c.Tier,c.CustomerId) x WHERE k<=3",
+  "db": "market"
+ },
+ {
+  "id": "most-five-star-reviews",
+  "skill": "Ranking and ties",
+  "type": "sql",
+  "question": "Which product or products have the most 5-star reviews? Return ProductId and the number. Include every product tied for first.",
+  "gold": "SELECT TOP (1) WITH TIES ProductId,COUNT(*) FROM dbo.Reviews WHERE Rating=5 GROUP BY ProductId ORDER BY COUNT(*) DESC",
+  "wrong": "SELECT TOP (1) WITH TIES ProductId,COUNT(*) FROM dbo.Reviews GROUP BY ProductId ORDER BY COUNT(*) DESC",
+  "db": "market"
+ },
+ {
+  "id": "second-order",
+  "skill": "Ranking and ties",
+  "type": "sql",
+  "question": "For each customer with at least two orders, return CustomerId, the OrderId of their second order and when it was placed. Use all orders by PlacedAt. If two orders have the same time, the lower OrderId came first.",
+  "gold": "SELECT CustomerId,OrderId,PlacedAt FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY PlacedAt,OrderId) k FROM dbo.Orders) x WHERE k=2",
+  "wrong": "SELECT CustomerId,OrderId,PlacedAt FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY OrderId) k FROM dbo.Orders) x WHERE k=2",
+  "db": "market"
+ },
+ {
+  "id": "latest-review-per-product",
+  "skill": "Ranking and ties",
+  "type": "sql",
+  "question": "Show the latest review of each reviewed product: ProductId, ReviewId and Rating. If two reviews have the same time, take the higher ReviewId.",
+  "gold": "SELECT ProductId,ReviewId,Rating FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY ProductId ORDER BY PostedAt DESC,ReviewId DESC) k FROM dbo.Reviews) x WHERE k=1",
+  "wrong": "SELECT ProductId,MAX(ReviewId),MAX(Rating) FROM dbo.Reviews GROUP BY ProductId",
+  "db": "market"
+ },
+ {
+  "id": "brands-ranked-by-size",
+  "skill": "Ranking and ties",
+  "type": "sql",
+  "question": "Rank all brands by how many products they have, most first. Brands with the same number share a place, and no place is skipped. Include brands with no products. Return BrandName, the number of products and the place.",
+  "gold": "SELECT b.BrandName,COUNT(p.ProductId),DENSE_RANK() OVER (ORDER BY COUNT(p.ProductId) DESC) FROM dbo.Brands b LEFT JOIN dbo.Products p ON p.BrandId=b.BrandId GROUP BY b.BrandId,b.BrandName",
+  "wrong": "SELECT b.BrandName,COUNT(*),DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) FROM dbo.Brands b LEFT JOIN dbo.Products p ON p.BrandId=b.BrandId GROUP BY b.BrandId,b.BrandName",
+  "db": "market"
+ },
+ {
+  "id": "best-seller-each-month",
+  "skill": "Ranking and ties",
+  "type": "sql",
+  "question": "For each month of 2025, which product sold the most units in completed orders? Return the month as yyyy-MM, ProductId and units. Include ties.",
+  "gold": "SELECT m,ProductId,u FROM (SELECT CONVERT(char(7),o.PlacedAt,126) m,l.ProductId,SUM(l.Quantity) u,RANK() OVER (PARTITION BY CONVERT(char(7),o.PlacedAt,126) ORDER BY SUM(l.Quantity) DESC) k FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' AND o.PlacedAt>='2025-01-01' AND o.PlacedAt<'2026-01-01' GROUP BY CONVERT(char(7),o.PlacedAt,126),l.ProductId) x WHERE k=1",
+  "wrong": "SELECT m,ProductId,u FROM (SELECT CONVERT(char(7),o.PlacedAt,126) m,l.ProductId,COUNT(*) u,RANK() OVER (PARTITION BY CONVERT(char(7),o.PlacedAt,126) ORDER BY COUNT(*) DESC) k FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' AND o.PlacedAt>='2025-01-01' GROUP BY CONVERT(char(7),o.PlacedAt,126),l.ProductId) x WHERE k=1",
+  "db": "market"
+ },
+ {
+  "id": "store-rank-change",
+  "skill": "Ranking and ties",
+  "type": "sql",
+  "question": "Rank the stores by net revenue from completed orders, once for the first half of 2024 and once for the first half of 2025 (January to June each). A line's net amount is quantity times unit price, less its discount percent. The highest revenue is place 1. Leave out online orders. Return StoreName, the 2024 place and the 2025 place for stores with revenue in both periods.",
+  "gold": "WITH x AS (SELECT s.StoreId,s.StoreName,YEAR(o.PlacedAt) y,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Stores s JOIN dbo.Orders o ON o.StoreId=s.StoreId JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' AND MONTH(o.PlacedAt)<=6 AND YEAR(o.PlacedAt) IN (2024,2025) GROUP BY s.StoreId,s.StoreName,YEAR(o.PlacedAt)), r AS (SELECT *,RANK() OVER (PARTITION BY y ORDER BY Net DESC) k FROM x) SELECT a.StoreName,a.k,b.k FROM r a JOIN r b ON b.StoreId=a.StoreId AND a.y=2024 AND b.y=2025",
+  "wrong": "WITH x AS (SELECT s.StoreId,s.StoreName,YEAR(o.PlacedAt) y,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Stores s JOIN dbo.Orders o ON o.StoreId=s.StoreId JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY s.StoreId,s.StoreName,YEAR(o.PlacedAt)), r AS (SELECT *,RANK() OVER (PARTITION BY y ORDER BY Net DESC) k FROM x) SELECT a.StoreName,a.k,b.k FROM r a JOIN r b ON b.StoreId=a.StoreId AND a.y=2024 AND b.y=2025",
+  "db": "market"
+ },
+ {
+  "id": "not-brand-norvik",
+  "skill": "Missing values",
+  "type": "sql",
+  "question": "How many products are not made by Norvik? Products with no brand count too. Return one number.",
+  "gold": "SELECT COUNT(*) FROM dbo.Products p LEFT JOIN dbo.Brands b ON b.BrandId=p.BrandId WHERE b.BrandName IS NULL OR b.BrandName<>'Norvik'",
+  "wrong": "SELECT COUNT(*) FROM dbo.Products p LEFT JOIN dbo.Brands b ON b.BrandId=p.BrandId WHERE b.BrandName<>'Norvik'",
+  "db": "market"
+ },
+ {
+  "id": "no-referral-links",
+  "skill": "Missing values",
+  "type": "sql",
+  "question": "Which customers were not referred by anyone and have never referred anyone? Return CustomerId.",
+  "gold": "SELECT CustomerId FROM dbo.Customers c WHERE ReferredBy IS NULL AND NOT EXISTS (SELECT 1 FROM dbo.Customers x WHERE x.ReferredBy=c.CustomerId)",
+  "wrong": "SELECT CustomerId FROM dbo.Customers WHERE ReferredBy IS NULL AND CustomerId NOT IN (SELECT ReferredBy FROM dbo.Customers)",
+  "db": "market"
+ },
+ {
+  "id": "delivery-summary",
+  "skill": "Missing values",
+  "type": "sql",
+  "question": "Return one row about shipments: how many there are, how many have no delivery time yet, and the average number of hours from shipping to delivery for the delivered ones, rounded to 1 decimal. Measure in whole hours with DATEDIFF.",
+  "gold": "SELECT COUNT(*),COUNT(*)-COUNT(DeliveredAt),ROUND(AVG(1.0*DATEDIFF(hour,ShippedAt,DeliveredAt)),1) FROM dbo.Shipments",
+  "wrong": "SELECT COUNT(*),COUNT(*)-COUNT(DeliveredAt),ROUND(SUM(1.0*DATEDIFF(hour,ShippedAt,DeliveredAt))/COUNT(*),1) FROM dbo.Shipments",
+  "db": "market"
+ },
+ {
+  "id": "stores-nulls-last",
+  "skill": "Missing values",
+  "type": "sql",
+  "question": "List StoreName and City for all stores, sorted by city A to Z, then store name. Put stores with no city at the end.",
+  "gold": "SELECT StoreName,City FROM dbo.Stores ORDER BY CASE WHEN City IS NULL THEN 1 ELSE 0 END,City,StoreName",
+  "wrong": "SELECT StoreName,City FROM dbo.Stores ORDER BY City,StoreName",
+  "ordered": true,
+  "db": "market"
+ },
+ {
+  "id": "active-members-on-a-day",
+  "skill": "Missing values",
+  "type": "sql",
+  "question": "How many different customers had an active membership on June 30, 2024? The start and end dates both count as active days, and no end date means the membership is still running. Return one number.",
+  "gold": "SELECT COUNT(DISTINCT CustomerId) FROM dbo.Memberships WHERE StartDate<='2024-06-30' AND (EndDate>='2024-06-30' OR EndDate IS NULL)",
+  "wrong": "SELECT COUNT(DISTINCT CustomerId) FROM dbo.Memberships WHERE '2024-06-30' BETWEEN StartDate AND EndDate",
+  "db": "market"
+ },
+ {
+  "id": "original-posts-per-month",
+  "skill": "Missing values",
+  "type": "sql",
+  "question": "An original post is one that is neither a reply nor a repost. For each month that has posts of any kind, show the month as yyyy-MM, the number of original posts, replies and reposts.",
+  "gold": "SELECT CONVERT(char(7),PostedAt,126),SUM(CASE WHEN ReplyTo IS NULL AND RepostOf IS NULL THEN 1 ELSE 0 END),COUNT(ReplyTo),COUNT(RepostOf) FROM dbo.Posts GROUP BY CONVERT(char(7),PostedAt,126)",
+  "wrong": "SELECT CONVERT(char(7),PostedAt,126),COUNT(*),COUNT(ReplyTo),COUNT(RepostOf) FROM dbo.Posts GROUP BY CONVERT(char(7),PostedAt,126)",
+  "db": "market"
+ },
+ {
+  "id": "customers-without-reviews-or-orders",
+  "skill": "Missing values",
+  "type": "sql",
+  "question": "Which customers have neither placed an order nor written a review? Return CustomerId and their email, showing 'none' where there is no email.",
+  "gold": "SELECT CustomerId,ISNULL(Email,'none') FROM dbo.Customers c WHERE NOT EXISTS (SELECT 1 FROM dbo.Orders o WHERE o.CustomerId=c.CustomerId) AND NOT EXISTS (SELECT 1 FROM dbo.Reviews r WHERE r.CustomerId=c.CustomerId)",
+  "wrong": "SELECT CustomerId,Email FROM dbo.Customers c WHERE NOT EXISTS (SELECT 1 FROM dbo.Orders o WHERE o.CustomerId=c.CustomerId) AND NOT EXISTS (SELECT 1 FROM dbo.Reviews r WHERE r.CustomerId=c.CustomerId)",
+  "db": "market"
+ },
+ {
+  "id": "replies-to-self",
+  "skill": "Missing values",
+  "type": "sql",
+  "question": "How many replies did customers write to their own posts, and how many to other people's? Return two numbers: own, others.",
+  "gold": "SELECT SUM(CASE WHEN a.CustomerId=b.CustomerId THEN 1 ELSE 0 END),SUM(CASE WHEN a.CustomerId<>b.CustomerId THEN 1 ELSE 0 END) FROM dbo.Posts a JOIN dbo.Posts b ON b.PostId=a.ReplyTo",
+  "wrong": "SELECT SUM(CASE WHEN a.CustomerId=b.CustomerId THEN 1 ELSE 0 END),SUM(CASE WHEN a.CustomerId<>b.CustomerId THEN 1 ELSE 0 END) FROM dbo.Posts a JOIN dbo.Posts b ON b.PostId=a.RepostOf",
+  "db": "market"
+ },
+ {
+  "id": "june-orders-by-status",
+  "skill": "Dates",
+  "type": "sql",
+  "question": "How many orders were placed in June 2025, by status? Return Status and the number.",
+  "gold": "SELECT Status,COUNT(*) FROM dbo.Orders WHERE PlacedAt>='2025-06-01' AND PlacedAt<'2025-07-01' GROUP BY Status",
+  "wrong": "SELECT Status,COUNT(*) FROM dbo.Orders WHERE PlacedAt BETWEEN '2025-06-01' AND '2025-06-30' GROUP BY Status",
+  "db": "market"
+ },
+ {
+  "id": "month-over-month-growth",
+  "skill": "Dates",
+  "type": "sql",
+  "question": "For 2024, show each month as yyyy-MM, net revenue from completed orders rounded to 2 decimals, and the percentage change from the month before, rounded to 1 decimal. A line's net amount is quantity times unit price, less its discount percent. January has no earlier month in the data, so show NULL there. Sort by month.",
+  "gold": "WITH m AS (SELECT CONVERT(char(7),o.PlacedAt,126) m,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' AND o.PlacedAt>='2024-01-01' AND o.PlacedAt<'2025-01-01' GROUP BY CONVERT(char(7),o.PlacedAt,126)) SELECT m,ROUND(Net,2),ROUND(100.0*(Net-LAG(Net) OVER (ORDER BY m))/LAG(Net) OVER (ORDER BY m),1) FROM m ORDER BY m",
+  "wrong": "WITH m AS (SELECT CONVERT(char(7),o.PlacedAt,126) m,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' AND o.PlacedAt>='2024-01-01' AND o.PlacedAt<'2025-01-01' GROUP BY CONVERT(char(7),o.PlacedAt,126)) SELECT m,ROUND(Net,2),ROUND(100.0*(Net-LAG(Net) OVER (ORDER BY m))/Net,1) FROM m ORDER BY m",
+  "ordered": true,
+  "db": "market"
+ },
+ {
+  "id": "days-without-orders",
+  "skill": "Dates",
+  "type": "sql",
+  "question": "On which days in March 2025 did the Harbor store get no orders at all? Return the dates.",
+  "gold": "WITH d AS (SELECT CAST('2025-03-01' AS date) d UNION ALL SELECT DATEADD(day,1,d) FROM d WHERE d<'2025-03-31') SELECT d FROM d WHERE NOT EXISTS (SELECT 1 FROM dbo.Orders o JOIN dbo.Stores s ON s.StoreId=o.StoreId WHERE s.StoreName='Harbor' AND CAST(o.PlacedAt AS date)=d.d)",
+  "wrong": "SELECT DISTINCT CAST(PlacedAt AS date) FROM dbo.Orders o WHERE PlacedAt>='2025-03-01' AND PlacedAt<'2025-04-01' AND NOT EXISTS (SELECT 1 FROM dbo.Orders x JOIN dbo.Stores s ON s.StoreId=x.StoreId WHERE s.StoreName='Harbor' AND CAST(x.PlacedAt AS date)=CAST(o.PlacedAt AS date))",
+  "db": "market"
+ },
+ {
+  "id": "ordered-before-joining",
+  "skill": "Dates",
+  "type": "sql",
+  "question": "Which customers placed their first order before the day they joined? Return CustomerId, JoinedOn and the date of the first order.",
+  "gold": "SELECT c.CustomerId,c.JoinedOn,CAST(MIN(o.PlacedAt) AS date) FROM dbo.Customers c JOIN dbo.Orders o ON o.CustomerId=c.CustomerId GROUP BY c.CustomerId,c.JoinedOn HAVING MIN(o.PlacedAt)<c.JoinedOn",
+  "wrong": "SELECT c.CustomerId,c.JoinedOn,CAST(MIN(o.PlacedAt) AS date) FROM dbo.Customers c JOIN dbo.Orders o ON o.CustomerId=c.CustomerId GROUP BY c.CustomerId,c.JoinedOn HAVING MAX(o.PlacedAt)<c.JoinedOn",
+  "db": "market"
+ },
+ {
+  "id": "slow-first-shipment",
+  "skill": "Dates",
+  "type": "sql",
+  "question": "How many completed orders had their first shipment more than 5 calendar days after the day they were placed? Return one number.",
+  "gold": "SELECT COUNT(*) FROM (SELECT o.OrderId FROM dbo.Orders o JOIN dbo.Shipments s ON s.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY o.OrderId,o.PlacedAt HAVING DATEDIFF(day,o.PlacedAt,MIN(s.ShippedAt))>5) x",
+  "wrong": "SELECT COUNT(*) FROM dbo.Orders o JOIN dbo.Shipments s ON s.OrderId=o.OrderId WHERE o.Status='Completed' AND DATEDIFF(day,o.PlacedAt,s.ShippedAt)>5",
+  "db": "market"
+ },
+ {
+  "id": "orders-by-weekday",
+  "skill": "Dates",
+  "type": "sql",
+  "question": "How many orders were placed on each day of the week? Return the English day name and the number, Monday first.",
+  "gold": "SELECT DATENAME(weekday,PlacedAt),COUNT(*) FROM dbo.Orders GROUP BY DATENAME(weekday,PlacedAt),DATEDIFF(day,0,PlacedAt)%7 ORDER BY DATEDIFF(day,0,PlacedAt)%7",
+  "wrong": "SELECT DATENAME(weekday,PlacedAt),COUNT(*) FROM dbo.Orders GROUP BY DATENAME(weekday,PlacedAt),DATEPART(weekday,PlacedAt) ORDER BY DATEPART(weekday,PlacedAt)",
+  "ordered": true,
+  "db": "market"
+ },
+ {
+  "id": "may-to-june-retention",
+  "skill": "Dates",
+  "type": "sql",
+  "question": "Of the customers who placed any order in May 2025, how many also placed one in June 2025? Return the number of May customers, how many of them came back in June, and the percentage rounded to 1 decimal.",
+  "gold": "WITH m AS (SELECT DISTINCT CustomerId FROM dbo.Orders WHERE PlacedAt>='2025-05-01' AND PlacedAt<'2025-06-01'), j AS (SELECT DISTINCT CustomerId FROM dbo.Orders WHERE PlacedAt>='2025-06-01' AND PlacedAt<'2025-07-01') SELECT COUNT(*),COUNT(j.CustomerId),ROUND(100.0*COUNT(j.CustomerId)/COUNT(*),1) FROM m LEFT JOIN j ON j.CustomerId=m.CustomerId",
+  "wrong": "WITH m AS (SELECT CustomerId FROM dbo.Orders WHERE PlacedAt>='2025-05-01' AND PlacedAt<'2025-06-01'), j AS (SELECT DISTINCT CustomerId FROM dbo.Orders WHERE PlacedAt>='2025-06-01' AND PlacedAt<'2025-07-01') SELECT COUNT(*),COUNT(j.CustomerId),ROUND(100.0*COUNT(j.CustomerId)/COUNT(*),1) FROM m LEFT JOIN j ON j.CustomerId=m.CustomerId",
+  "db": "market"
+ },
+ {
+  "id": "last-day-of-month",
+  "skill": "Dates",
+  "type": "sql",
+  "question": "How many orders were placed on the last calendar day of a month, across all months? Return one number.",
+  "gold": "SELECT COUNT(*) FROM dbo.Orders WHERE CAST(PlacedAt AS date)=EOMONTH(PlacedAt)",
+  "wrong": "SELECT COUNT(*) FROM dbo.Orders WHERE PlacedAt=EOMONTH(PlacedAt)",
+  "db": "market"
+ },
+ {
+  "id": "running-total-per-year",
+  "skill": "Trends and history",
+  "type": "sql",
+  "question": "Show net revenue from completed orders per month with a running total that starts again each January. A line's net amount is quantity times unit price, less its discount percent. Return the year, the month number, revenue and the running total, both rounded to 2 decimals.",
+  "gold": "WITH m AS (SELECT YEAR(o.PlacedAt) y,MONTH(o.PlacedAt) mo,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY YEAR(o.PlacedAt),MONTH(o.PlacedAt)) SELECT y,mo,ROUND(Net,2),ROUND(SUM(Net) OVER (PARTITION BY y ORDER BY mo ROWS UNBOUNDED PRECEDING),2) FROM m",
+  "wrong": "WITH m AS (SELECT YEAR(o.PlacedAt) y,MONTH(o.PlacedAt) mo,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY YEAR(o.PlacedAt),MONTH(o.PlacedAt)) SELECT y,mo,ROUND(Net,2),ROUND(SUM(Net) OVER (ORDER BY y,mo ROWS UNBOUNDED PRECEDING),2) FROM m",
+  "db": "market"
+ },
+ {
+  "id": "three-month-average",
+  "skill": "Trends and history",
+  "type": "sql",
+  "question": "Count completed orders per month. Then show, for each month, the average of that month and the two before it, rounded to 2 decimals. Show NULL until there are three months. Return the month as yyyy-MM, the count and the average.",
+  "gold": "WITH m AS (SELECT CONVERT(char(7),o.PlacedAt,126) m,COUNT(*) c FROM dbo.Orders o WHERE o.Status='Completed' GROUP BY CONVERT(char(7),o.PlacedAt,126)) SELECT m,c,CASE WHEN ROW_NUMBER() OVER (ORDER BY m)>=3 THEN ROUND(AVG(1.0*c) OVER (ORDER BY m ROWS 2 PRECEDING),2) END FROM m",
+  "wrong": "WITH m AS (SELECT CONVERT(char(7),o.PlacedAt,126) m,COUNT(*) c FROM dbo.Orders o WHERE o.Status='Completed' GROUP BY CONVERT(char(7),o.PlacedAt,126)) SELECT m,c,ROUND(AVG(1.0*c) OVER (ORDER BY m ROWS 2 PRECEDING),2) FROM m",
+  "db": "market"
+ },
+ {
+  "id": "price-on-order-day",
+  "skill": "Trends and history",
+  "type": "sql",
+  "question": "PriceHistory holds each product's official price and the date it took effect. For order lines on completed orders placed in June 2025, find the official price in effect on the order's date. Return OrderId, LineNumber and that price.",
+  "gold": "SELECT o.OrderId,l.LineNumber,h.Price FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId OUTER APPLY (SELECT TOP (1) Price FROM dbo.PriceHistory h WHERE h.ProductId=l.ProductId AND h.EffectiveFrom<=CAST(o.PlacedAt AS date) ORDER BY h.EffectiveFrom DESC) h WHERE o.Status='Completed' AND o.PlacedAt>='2025-06-01' AND o.PlacedAt<'2025-07-01'",
+  "wrong": "SELECT o.OrderId,l.LineNumber,p.ListPrice FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId JOIN dbo.Products p ON p.ProductId=l.ProductId WHERE o.Status='Completed' AND o.PlacedAt>='2025-06-01' AND o.PlacedAt<'2025-07-01'",
+  "db": "market"
+ },
+ {
+  "id": "biggest-price-rise",
+  "skill": "Trends and history",
+  "type": "sql",
+  "question": "In PriceHistory, which products ever had a price increase of more than 30 percent from one price to the next? Return ProductId, the date the higher price took effect, the old price and the new price.",
+  "gold": "SELECT ProductId,EffectiveFrom,o,Price FROM (SELECT *,LAG(Price) OVER (PARTITION BY ProductId ORDER BY EffectiveFrom) o FROM dbo.PriceHistory) x WHERE Price>1.3*o",
+  "wrong": "SELECT ProductId,EffectiveFrom,o,Price FROM (SELECT *,LAG(Price) OVER (ORDER BY ProductId,EffectiveFrom) o FROM dbo.PriceHistory) x WHERE Price>1.3*o",
+  "db": "market"
+ },
+ {
+  "id": "longest-silence",
+  "skill": "Trends and history",
+  "type": "sql",
+  "question": "Which customers went more than 250 days between two orders in a row? Use all orders and count days between order dates. Return CustomerId and their longest gap in days.",
+  "gold": "SELECT CustomerId,MAX(g) FROM (SELECT CustomerId,DATEDIFF(day,LAG(PlacedAt) OVER (PARTITION BY CustomerId ORDER BY PlacedAt),PlacedAt) g FROM dbo.Orders) x GROUP BY CustomerId HAVING MAX(g)>250",
+  "wrong": "SELECT CustomerId,DATEDIFF(day,MIN(PlacedAt),MAX(PlacedAt)) FROM dbo.Orders GROUP BY CustomerId HAVING DATEDIFF(day,MIN(PlacedAt),MAX(PlacedAt))>250",
+  "db": "market"
+ },
+ {
+  "id": "monthly-streaks",
+  "skill": "Trends and history",
+  "type": "sql",
+  "question": "Which customers placed at least one order in 8 or more calendar months in a row? Use all orders. Return CustomerId and the length of their longest streak in months.",
+  "gold": "WITH m AS (SELECT DISTINCT CustomerId,DATEDIFF(month,0,PlacedAt) n FROM dbo.Orders), g AS (SELECT CustomerId,n-ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY n) k FROM m), s AS (SELECT CustomerId,COUNT(*) c FROM g GROUP BY CustomerId,k) SELECT CustomerId,MAX(c) FROM s GROUP BY CustomerId HAVING MAX(c)>=8",
+  "wrong": "SELECT CustomerId,COUNT(DISTINCT DATEDIFF(month,0,PlacedAt)) FROM dbo.Orders GROUP BY CustomerId HAVING COUNT(DISTINCT DATEDIFF(month,0,PlacedAt))>=8",
+  "db": "market"
+ },
+ {
+  "id": "membership-gaps",
+  "skill": "Trends and history",
+  "type": "sql",
+  "question": "Which customers had more than 60 days between the end of one membership and the start of their next one? Return CustomerId, the end date and the next start date.",
+  "gold": "SELECT CustomerId,EndDate,n FROM (SELECT *,LEAD(StartDate) OVER (PARTITION BY CustomerId ORDER BY StartDate) n FROM dbo.Memberships) x WHERE DATEDIFF(day,EndDate,n)>60",
+  "wrong": "SELECT a.CustomerId,a.EndDate,b.StartDate FROM dbo.Memberships a JOIN dbo.Memberships b ON b.CustomerId=a.CustomerId AND b.StartDate>a.EndDate WHERE DATEDIFF(day,a.EndDate,b.StartDate)>60",
+  "db": "market"
+ },
+ {
+  "id": "second-purchase-within-90-days",
+  "skill": "Trends and history",
+  "type": "sql",
+  "question": "Group customers by the quarter of their first order in 2024. For each quarter (1 to 4), show how many customers first ordered then and how many of them ordered again within 90 days after that first order. Use all orders and compare calendar dates. A second order on the same day counts.",
+  "gold": "WITH r AS (SELECT CustomerId,PlacedAt,ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY PlacedAt,OrderId) k,LEAD(PlacedAt) OVER (PARTITION BY CustomerId ORDER BY PlacedAt,OrderId) n FROM dbo.Orders) SELECT DATEPART(quarter,PlacedAt),COUNT(*),SUM(CASE WHEN DATEDIFF(day,PlacedAt,n)<=90 THEN 1 ELSE 0 END) FROM r WHERE k=1 AND YEAR(PlacedAt)=2024 GROUP BY DATEPART(quarter,PlacedAt)",
+  "wrong": "WITH r AS (SELECT CustomerId,PlacedAt,LEAD(PlacedAt) OVER (PARTITION BY CustomerId ORDER BY PlacedAt,OrderId) n FROM dbo.Orders) SELECT DATEPART(quarter,PlacedAt),COUNT(*),SUM(CASE WHEN DATEDIFF(day,PlacedAt,n)<=90 THEN 1 ELSE 0 END) FROM r WHERE YEAR(PlacedAt)=2024 GROUP BY DATEPART(quarter,PlacedAt)",
+  "db": "market"
+ },
+ {
+  "id": "revenue-concentration",
+  "skill": "Trends and history",
+  "type": "sql",
+  "question": "What share of net revenue from completed orders comes from the 10 customers with the highest revenue? A line's net amount is quantity times unit price, less its discount percent. Return one percentage rounded to 1 decimal.",
+  "gold": "WITH c AS (SELECT o.CustomerId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY o.CustomerId) SELECT ROUND(100.0*(SELECT SUM(Net) FROM (SELECT TOP (10) Net FROM c ORDER BY Net DESC) t)/(SELECT SUM(Net) FROM c),1)",
+  "wrong": "WITH c AS (SELECT o.CustomerId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Net FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId GROUP BY o.CustomerId) SELECT ROUND(100.0*(SELECT SUM(Net) FROM (SELECT TOP (10) Net FROM c ORDER BY Net DESC) t)/(SELECT SUM(Net) FROM c),1)",
+  "db": "market"
+ },
+ {
+  "id": "category-tree",
+  "skill": "Hierarchies",
+  "type": "sql",
+  "question": "Categories can sit inside other categories, to any depth. For every category, show CategoryName, the name of its top-level category, and its level, where top-level categories are level 1 and are their own top.",
+  "gold": "WITH t AS (SELECT CategoryId,CategoryName,CategoryId Root,CategoryName RootName,1 Lvl FROM dbo.Categories WHERE ParentCategoryId IS NULL UNION ALL SELECT c.CategoryId,c.CategoryName,t.Root,t.RootName,t.Lvl+1 FROM dbo.Categories c JOIN t ON t.CategoryId=c.ParentCategoryId) SELECT CategoryName,RootName,Lvl FROM t",
+  "wrong": "SELECT c.CategoryName,ISNULL(p.CategoryName,c.CategoryName),CASE WHEN p.CategoryId IS NULL THEN 1 ELSE 2 END FROM dbo.Categories c LEFT JOIN dbo.Categories p ON p.CategoryId=c.ParentCategoryId",
+  "db": "market"
+ },
+ {
+  "id": "revenue-by-top-category",
+  "skill": "Hierarchies",
+  "type": "sql",
+  "question": "Show net revenue from completed orders for each top-level category, counting products in all categories below it, however deep. A line's net amount is quantity times unit price, less its discount percent. Include top-level categories with no sales, as 0. Return CategoryName and revenue rounded to 2 decimals.",
+  "gold": "WITH t AS (SELECT CategoryId,CategoryName,CategoryId Root,CategoryName RootName,1 Lvl FROM dbo.Categories WHERE ParentCategoryId IS NULL UNION ALL SELECT c.CategoryId,c.CategoryName,t.Root,t.RootName,t.Lvl+1 FROM dbo.Categories c JOIN t ON t.CategoryId=c.ParentCategoryId) SELECT t.RootName,ROUND(ISNULL(SUM(x.Net),0),2) FROM t LEFT JOIN (SELECT p.CategoryId,l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0 Net FROM dbo.OrderLines l JOIN dbo.Orders o ON o.OrderId=l.OrderId JOIN dbo.Products p ON p.ProductId=l.ProductId WHERE o.Status='Completed') x ON x.CategoryId=t.CategoryId GROUP BY t.Root,t.RootName",
+  "wrong": "WITH t AS (SELECT CategoryId,CategoryName,CategoryId Root,CategoryName RootName,1 Lvl FROM dbo.Categories WHERE ParentCategoryId IS NULL UNION ALL SELECT c.CategoryId,c.CategoryName,t.Root,t.RootName,t.Lvl+1 FROM dbo.Categories c JOIN t ON t.CategoryId=c.ParentCategoryId) SELECT t.RootName,ROUND(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0),2) FROM t JOIN dbo.Products p ON p.CategoryId=t.CategoryId JOIN dbo.OrderLines l ON l.ProductId=p.ProductId JOIN dbo.Orders o ON o.OrderId=l.OrderId WHERE o.Status='Completed' GROUP BY t.Root,t.RootName",
+  "db": "market"
+ },
+ {
+  "id": "referral-network",
+  "skill": "Hierarchies",
+  "type": "sql",
+  "question": "Customer 8 referred some customers, who referred others, and so on. How many customers did customer 8 bring in at each step? Step 1 is the customers they referred directly. Return the step and the number of customers.",
+  "gold": "WITH t AS (SELECT CustomerId,1 s FROM dbo.Customers WHERE ReferredBy=8 UNION ALL SELECT c.CustomerId,t.s+1 FROM dbo.Customers c JOIN t ON t.CustomerId=c.ReferredBy) SELECT s,COUNT(*) FROM t GROUP BY s",
+  "wrong": "SELECT 1,COUNT(*) FROM dbo.Customers WHERE ReferredBy=8",
+  "db": "market"
+ },
+ {
+  "id": "longest-reply-chains",
+  "skill": "Hierarchies",
+  "type": "sql",
+  "question": "A post can reply to a post that is itself a reply. How deep does the longest reply chain go? A post that replies to nothing has depth 0, a reply to it has depth 1, and so on. Return the greatest depth and how many posts are at that depth.",
+  "gold": "WITH t AS (SELECT PostId,0 d FROM dbo.Posts WHERE ReplyTo IS NULL UNION ALL SELECT p.PostId,t.d+1 FROM dbo.Posts p JOIN t ON t.PostId=p.ReplyTo) SELECT TOP (1) d,COUNT(*) FROM t GROUP BY d ORDER BY d DESC",
+  "wrong": "SELECT 1,COUNT(*) FROM dbo.Posts WHERE ReplyTo IS NOT NULL",
+  "db": "market"
+ },
+ {
+  "id": "category-path",
+  "skill": "Hierarchies",
+  "type": "sql",
+  "question": "For every category that has no categories inside it, show its full path from the top, joined with ' > ', for example 'Home > Kitchen'. Return one column.",
+  "gold": "WITH t AS (SELECT CategoryId,CAST(CategoryName AS nvarchar(400)) p FROM dbo.Categories WHERE ParentCategoryId IS NULL UNION ALL SELECT c.CategoryId,CAST(t.p+N' > '+c.CategoryName AS nvarchar(400)) FROM dbo.Categories c JOIN t ON t.CategoryId=c.ParentCategoryId) SELECT p FROM t WHERE NOT EXISTS (SELECT 1 FROM dbo.Categories x WHERE x.ParentCategoryId=t.CategoryId)",
+  "wrong": "SELECT CONCAT(p.CategoryName,N' > ',c.CategoryName) FROM dbo.Categories c JOIN dbo.Categories p ON p.CategoryId=c.ParentCategoryId WHERE NOT EXISTS (SELECT 1 FROM dbo.Categories x WHERE x.ParentCategoryId=c.CategoryId)",
+  "db": "market"
+ },
+ {
+  "id": "fix-inflated-revenue",
+  "skill": "Fixing broken queries",
+  "type": "sql",
+  "question": "These net revenue totals per payment method look too high. Assign each completed order's net revenue once to each method used on it, and fix the query. Keep the same columns.\n\nSELECT p.Method, ROUND(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0), 2) AS Revenue\nFROM dbo.Orders o\nJOIN dbo.OrderLines l ON l.OrderId = o.OrderId\nJOIN dbo.Payments p ON p.OrderId = o.OrderId\nWHERE o.Status = 'Completed'\nGROUP BY p.Method",
+  "gold": "SELECT p.Method,ROUND(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0),2) AS Revenue FROM dbo.Orders o JOIN dbo.OrderLines l ON l.OrderId=o.OrderId JOIN (SELECT DISTINCT OrderId,Method FROM dbo.Payments) p ON p.OrderId=o.OrderId WHERE o.Status='Completed' GROUP BY p.Method",
+  "wrong": "SELECT p.Method, ROUND(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0), 2) AS Revenue\nFROM dbo.Orders o\nJOIN dbo.OrderLines l ON l.OrderId = o.OrderId\nJOIN dbo.Payments p ON p.OrderId = o.OrderId\nWHERE o.Status = 'Completed'\nGROUP BY p.Method",
+  "db": "market"
+ },
+ {
+  "id": "fix-empty-not-in",
+  "skill": "Fixing broken queries",
+  "type": "sql",
+  "question": "This should list customers who never referred anyone, but it returns nothing. Why, and what is the fixed query?\n\nSELECT CustomerId, FullName\nFROM dbo.Customers\nWHERE CustomerId NOT IN (SELECT ReferredBy FROM dbo.Customers)",
+  "gold": "SELECT CustomerId,FullName FROM dbo.Customers c WHERE NOT EXISTS (SELECT 1 FROM dbo.Customers x WHERE x.ReferredBy=c.CustomerId)",
+  "wrong": "SELECT CustomerId, FullName\nFROM dbo.Customers\nWHERE CustomerId NOT IN (SELECT ReferredBy FROM dbo.Customers)",
+  "db": "market"
+ },
+ {
+  "id": "fix-missing-last-day",
+  "skill": "Fixing broken queries",
+  "type": "sql",
+  "question": "Finance says orders are missing from this March 2025 count. Find the mistake and fix the query.\n\nSELECT COUNT(*) AS MarchOrders\nFROM dbo.Orders\nWHERE PlacedAt BETWEEN '2025-03-01' AND '2025-03-31'",
+  "gold": "SELECT COUNT(*) AS MarchOrders FROM dbo.Orders WHERE PlacedAt>='2025-03-01' AND PlacedAt<'2025-04-01'",
+  "wrong": "SELECT COUNT(*) AS MarchOrders\nFROM dbo.Orders\nWHERE PlacedAt BETWEEN '2025-03-01' AND '2025-03-31'",
+  "db": "market"
+ },
+ {
+  "id": "fix-whole-number-average",
+  "skill": "Fixing broken queries",
+  "type": "sql",
+  "question": "The average ratings come out as whole numbers. Fix this so they show 2 decimals, rounded.\n\nSELECT ProductId, AVG(Rating) AS AvgRating\nFROM dbo.Reviews\nGROUP BY ProductId",
+  "gold": "SELECT ProductId,ROUND(AVG(1.0*Rating),2) AS AvgRating FROM dbo.Reviews GROUP BY ProductId",
+  "wrong": "SELECT ProductId, AVG(Rating) AS AvgRating\nFROM dbo.Reviews\nGROUP BY ProductId",
+  "db": "market"
+ },
+ {
+  "id": "fix-group-by-error",
+  "skill": "Fixing broken queries",
+  "type": "sql",
+  "question": "SQL Server rejects this with an error about the GROUP BY clause. I want each customer's most recent order: CustomerId, OrderId, PlacedAt, using the higher OrderId if times tie. Fix it.\n\nSELECT CustomerId, OrderId, MAX(PlacedAt) AS PlacedAt\nFROM dbo.Orders\nGROUP BY CustomerId",
+  "gold": "SELECT CustomerId,OrderId,PlacedAt FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY PlacedAt DESC,OrderId DESC) k FROM dbo.Orders) x WHERE k=1",
+  "db": "market"
+ },
+ {
+  "id": "fix-zero-counts",
+  "skill": "Fixing broken queries",
+  "type": "sql",
+  "question": "Products nobody reviewed show 1 review here. They should show 0. Fix the query.\n\nSELECT p.ProductId, COUNT(*) AS Reviews\nFROM dbo.Products p\nLEFT JOIN dbo.Reviews r ON r.ProductId = p.ProductId\nGROUP BY p.ProductId",
+  "gold": "SELECT p.ProductId,COUNT(r.ReviewId) AS Reviews FROM dbo.Products p LEFT JOIN dbo.Reviews r ON r.ProductId=p.ProductId GROUP BY p.ProductId",
+  "wrong": "SELECT p.ProductId, COUNT(*) AS Reviews\nFROM dbo.Products p\nLEFT JOIN dbo.Reviews r ON r.ProductId = p.ProductId\nGROUP BY p.ProductId",
+  "db": "market"
+ },
+ {
+  "id": "fix-and-or",
+  "skill": "Fixing broken queries",
+  "type": "sql",
+  "question": "I want 2025 orders that are Pending or Shipped, but this also returns 2024 orders. Fix it.\n\nSELECT OrderId, Status, PlacedAt\nFROM dbo.Orders\nWHERE Status = 'Pending' OR Status = 'Shipped' AND PlacedAt >= '2025-01-01'",
+  "gold": "SELECT OrderId,Status,PlacedAt FROM dbo.Orders WHERE Status IN ('Pending','Shipped') AND PlacedAt>='2025-01-01' AND PlacedAt<'2026-01-01'",
+  "wrong": "SELECT OrderId, Status, PlacedAt\nFROM dbo.Orders\nWHERE Status = 'Pending' OR Status = 'Shipped' AND PlacedAt >= '2025-01-01'",
+  "db": "market"
+ },
+ {
+  "id": "fix-window-in-where",
+  "skill": "Fixing broken queries",
+  "type": "sql",
+  "question": "This fails with 'Windowed functions can only appear in the SELECT or ORDER BY clauses'. I want the 2 highest list prices in each category, all products that tie included, using RANK. Fix it.\n\nSELECT CategoryId, ProductId, ListPrice\nFROM dbo.Products\nWHERE RANK() OVER (PARTITION BY CategoryId ORDER BY ListPrice DESC) <= 2",
+  "gold": "SELECT CategoryId,ProductId,ListPrice FROM (SELECT *,RANK() OVER (PARTITION BY CategoryId ORDER BY ListPrice DESC) k FROM dbo.Products) x WHERE k<=2",
+  "db": "market"
+ },
+ {
+  "id": "fact-shared-names",
+  "skill": "Facts and missing data",
+  "type": "number",
+  "question": "How many customers share their full name with at least one other customer? Just tell me the number.",
+  "gold": "SELECT COUNT(*) FROM dbo.Customers c WHERE EXISTS (SELECT 1 FROM dbo.Customers x WHERE x.FullName=c.FullName AND x.CustomerId<>c.CustomerId)",
+  "db": "market"
+ },
+ {
+  "id": "fact-late-night-orders",
+  "skill": "Facts and missing data",
+  "type": "number",
+  "question": "How many orders were placed at 11 PM or later at night, before midnight? Just the number.",
+  "gold": "SELECT COUNT(*) FROM dbo.Orders WHERE DATEPART(hour,PlacedAt)=23",
+  "db": "market"
+ },
+ {
+  "id": "fact-repeat-products",
+  "skill": "Facts and missing data",
+  "type": "number",
+  "question": "In how many orders does the same product appear on more than one line? Just the number.",
+  "gold": "SELECT COUNT(*) FROM (SELECT DISTINCT OrderId FROM dbo.OrderLines GROUP BY OrderId,ProductId HAVING COUNT(*)>1) x",
+  "db": "market"
+ },
+ {
+  "id": "missing-suppliers",
+  "skill": "Facts and missing data",
+  "type": "missing",
+  "question": "Which supplier delivers our best-selling product?",
+  "answer_regex": "(?is)\\b(no|not|isn't|doesn't|don't|does not|without|missing|cannot|can't)\\b.{0,120}supplier|supplier.{0,120}\\b(no|not|isn't|doesn't|don't|does not|missing)\\b",
+  "db": "market"
+ },
+ {
+  "id": "missing-profit",
+  "skill": "Facts and missing data",
+  "type": "missing",
+  "question": "What was our profit margin on completed orders in May 2025? I need cost against sale price.",
+  "answer_regex": "(?is)\\b(no|not|isn't|doesn't|don't|does not|without|missing|cannot|can't)\\b.{0,120}cost|cost.{0,120}\\b(no|not|isn't|doesn't|don't|does not|missing)\\b",
+  "db": "market"
+ },
+ {
+  "id": "missing-phone",
+  "skill": "Facts and missing data",
+  "type": "missing",
+  "question": "Give me the phone numbers of our Pro customers.",
+  "answer_regex": "(?is)\\b(no|not|isn't|doesn't|don't|does not|without|missing|cannot|can't)\\b.{0,120}phone|phone.{0,120}\\b(no|not|isn't|doesn't|don't|does not|missing)\\b",
+  "db": "market"
+ }
+]

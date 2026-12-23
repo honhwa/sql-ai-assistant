@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <Extern href="stdidcmd.h" />
+  <Extern href="vsshlids.h" />
+
+  <Commands package="guidSqlAgentPackage">
+    <Groups>
+      <Group guid="guidSqlAgentCmdSet" id="ToolsGroup" priority="0x0100">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS" />
+      </Group>
+    </Groups>
+    <Buttons>
+      <Button guid="guidSqlAgentCmdSet" id="OpenChat" priority="0x0100" type="Button">
+        <Parent guid="guidSqlAgentCmdSet" id="ToolsGroup" />
+        <Strings>
+          <ButtonText>SQL AI Assistant</ButtonText>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <Symbols>
+    <GuidSymbol name="guidSqlAgentPackage" value="{6f1d2c8a-3b47-4e9a-9d5c-71a2e0b4c3f8}" />
+    <GuidSymbol name="guidSqlAgentCmdSet" value="{a94e7b20-58c1-4d3f-8e62-0c7d9f1b2a64}">
+      <IDSymbol name="ToolsGroup" value="0x1020" />
+      <IDSymbol name="OpenChat" value="0x0100" />
+    </GuidSymbol>
+  </Symbols>
+
+</CommandTable>

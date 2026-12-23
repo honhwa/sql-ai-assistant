@@ -1,0 +1,47 @@
+[
+  {
+    "id": "losing-good-customers",
+    "skill": "Lost customers",
+    "question": "Which good customers are we losing? A good customer spent $2,000 or more on completed orders placed from September 1, 2025 through August 31, 2026, after line discounts and minus refunds on those orders. We lost them if they have no completed order since September 1, 2026. By region of their primary address, show RegionName, how many customers we lost, how much they spent, and how many of them still have an open support ticket. Biggest spend first.",
+    "gold": "WITH OrderNet AS ( SELECT o.OrderId,o.CustomerId,o.PlacedAt,CAST(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) AS decimal(18,4)) Gross FROM Sales.Orders o JOIN Sales.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' AND o.PlacedAt>='20250901' AND o.PlacedAt<'20260901' GROUP BY o.OrderId,o.CustomerId,o.PlacedAt), Refund AS (SELECT OrderId,CAST(SUM(RefundAmount) AS decimal(18,4)) R FROM Sales.Returns GROUP BY OrderId), Spend AS (SELECT n.CustomerId,SUM(n.Gross-ISNULL(r.R,0)) Net FROM OrderNet n LEFT JOIN Refund r ON r.OrderId=n.OrderId GROUP BY n.CustomerId HAVING SUM(n.Gross-ISNULL(r.R,0))>=2000) SELECT g.RegionName,COUNT(*) Customers,CAST(SUM(s.Net) AS decimal(14,2)) Spent,COUNT(k.CustomerId) WithOpenTicket FROM Spend s JOIN Crm.Addresses a ON a.CustomerId=s.CustomerId AND a.IsPrimary=1 JOIN Geo.Cities c ON c.CityId=a.CityId JOIN Geo.States st ON st.StateId=c.StateId JOIN Geo.Regions g ON g.RegionId=st.RegionId LEFT JOIN (SELECT DISTINCT CustomerId FROM Support.Tickets WHERE ClosedAt IS NULL) k ON k.CustomerId=s.CustomerId WHERE NOT EXISTS (SELECT 1 FROM Sales.Orders o WHERE o.CustomerId=s.CustomerId AND o.Status='Completed' AND o.PlacedAt>='20260901') GROUP BY g.RegionName ORDER BY Spent DESC",
+    "wrong": "SELECT RegionName,COUNT(*) Customers,CAST(SUM(Spent) AS decimal(14,2)) Spent,SUM(Tk) WithOpenTicket FROM ( SELECT g.RegionName,c.CustomerId,SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) Spent,MAX(CASE WHEN t.TicketId IS NULL THEN 0 ELSE 1 END) Tk FROM Crm.Customers c JOIN Crm.Addresses a ON a.CustomerId=c.CustomerId JOIN Geo.Cities ci ON ci.CityId=a.CityId JOIN Geo.States s ON s.StateId=ci.StateId JOIN Geo.Regions g ON g.RegionId=s.RegionId JOIN Sales.Orders o ON o.CustomerId=c.CustomerId JOIN Sales.OrderLines l ON l.OrderId=o.OrderId LEFT JOIN Support.Tickets t ON t.CustomerId=c.CustomerId AND t.ClosedAt IS NULL WHERE o.Status='Completed' AND o.PlacedAt>='20250901' AND o.PlacedAt<'20260901' AND NOT EXISTS (SELECT 1 FROM Sales.Orders x WHERE x.CustomerId=c.CustomerId AND x.PlacedAt>='20260901' AND x.Status='Completed') GROUP BY g.RegionName,c.CustomerId HAVING SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0)>=2000) q GROUP BY RegionName ORDER BY 3 DESC",
+    "type": "sql",
+    "db": "chain"
+  },
+  {
+    "id": "late-carriers",
+    "skill": "Late deliveries",
+    "question": "For orders shipped in the third quarter of 2026, what share of delivered packages arrived after the promised day, by carrier? Return CarrierName, how many were delivered, how many were late, and the late percentage rounded to 1 decimal, worst first.",
+    "gold": "SELECT c.CarrierName, COUNT(*) Delivered, SUM(CASE WHEN CAST(s.DeliveredAt AS date)>s.PromisedOn THEN 1 ELSE 0 END) Late, CAST(100.0*SUM(CASE WHEN CAST(s.DeliveredAt AS date)>s.PromisedOn THEN 1 ELSE 0 END)/COUNT(*) AS decimal(5,1)) LatePct FROM Stock.Shipments s JOIN Stock.Carriers c ON c.CarrierId=s.CarrierId WHERE s.ShippedAt>='20260701' AND s.ShippedAt<'20261001' AND s.DeliveredAt IS NOT NULL GROUP BY c.CarrierName ORDER BY LatePct DESC",
+    "wrong": "SELECT c.CarrierName, COUNT(*) Delivered, SUM(CASE WHEN s.DeliveredAt>s.PromisedOn THEN 1 ELSE 0 END) Late, CAST(100.0*SUM(CASE WHEN s.DeliveredAt>s.PromisedOn THEN 1 ELSE 0 END)/COUNT(*) AS decimal(5,1)) LatePct FROM Stock.Shipments s JOIN Stock.Carriers c ON c.CarrierId=s.CarrierId WHERE s.ShippedAt>='20260701' AND s.ShippedAt<'20261001' AND s.DeliveredAt IS NOT NULL GROUP BY c.CarrierName ORDER BY LatePct DESC",
+    "type": "sql",
+    "db": "chain"
+  },
+  {
+    "id": "top-level-category-profit",
+    "skill": "Profit by category",
+    "question": "For completed orders placed in November 2026, what were sales after line discounts and gross profit (sales minus the products' unit cost) for each top-level category, counting everything in the categories below it? Return the top-level CategoryName, sales and gross profit, both rounded to 2 decimals.",
+    "gold": "WITH T AS (SELECT CategoryId, CategoryName Top1 FROM Catalog.Categories WHERE ParentCategoryId IS NULL UNION ALL SELECT c.CategoryId, T.Top1 FROM Catalog.Categories c JOIN T ON c.ParentCategoryId=T.CategoryId) SELECT T.Top1, CAST(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) AS decimal(14,2)) Sales, CAST(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0-l.Quantity*p.UnitCost) AS decimal(14,2)) Profit FROM Sales.Orders o JOIN Sales.OrderLines l ON l.OrderId=o.OrderId JOIN Catalog.Products p ON p.ProductId=l.ProductId JOIN T ON T.CategoryId=p.CategoryId WHERE o.Status='Completed' AND o.PlacedAt>='20261101' AND o.PlacedAt<'20261201' GROUP BY T.Top1",
+    "wrong": "SELECT pc.CategoryName, CAST(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0) AS decimal(14,2)) Sales, CAST(SUM(l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0-l.Quantity*p.UnitCost) AS decimal(14,2)) Profit FROM Sales.Orders o JOIN Sales.OrderLines l ON l.OrderId=o.OrderId JOIN Catalog.Products p ON p.ProductId=l.ProductId JOIN Catalog.Categories c ON c.CategoryId=p.CategoryId JOIN Catalog.Categories pc ON pc.CategoryId=c.ParentCategoryId WHERE o.Status='Completed' AND o.PlacedAt>='20261101' AND o.PlacedAt<'20261201' GROUP BY pc.CategoryName",
+    "type": "sql",
+    "db": "chain"
+  },
+  {
+    "id": "repeat-within-60-days",
+    "skill": "Repeat buyers",
+    "question": "Of the customers whose first completed order ever was in January 2026, how many placed another completed order within 60 days of that first order? Return the number of first-time customers and the number who came back.",
+    "gold": "WITH F AS (SELECT CustomerId, MIN(PlacedAt) First1 FROM Sales.Orders WHERE Status='Completed' GROUP BY CustomerId) SELECT COUNT(*) FirstTime, SUM(Back) CameBack FROM (SELECT F.CustomerId, CASE WHEN EXISTS (SELECT 1 FROM Sales.Orders o WHERE o.CustomerId=F.CustomerId AND o.Status='Completed' AND o.PlacedAt>F.First1 AND o.PlacedAt<=DATEADD(day,60,F.First1)) THEN 1 ELSE 0 END Back FROM F WHERE First1>='20260101' AND First1<'20260201') x",
+    "wrong": "WITH F AS (SELECT CustomerId, MIN(PlacedAt) First1 FROM Sales.Orders WHERE Status='Completed' AND PlacedAt>='20260101' GROUP BY CustomerId) SELECT COUNT(*) FirstTime, SUM(Back) CameBack FROM (SELECT F.CustomerId, CASE WHEN EXISTS (SELECT 1 FROM Sales.Orders o WHERE o.CustomerId=F.CustomerId AND o.Status='Completed' AND o.PlacedAt>F.First1 AND o.PlacedAt<=DATEADD(day,60,F.First1)) THEN 1 ELSE 0 END Back FROM F WHERE First1<'20260201') x",
+    "type": "sql",
+    "db": "chain"
+  },
+  {
+    "id": "store-year-over-year",
+    "skill": "Store trends",
+    "question": "Which 5 stores had the biggest drop in completed-order sales (after line discounts) in October 2026 compared with October 2025? Only stores that never closed. Return StoreName, both months' sales and the change.",
+    "gold": "WITH S AS (SELECT o.StoreId, SUM(CASE WHEN o.PlacedAt<'20251101' THEN l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0 ELSE 0 END) A, SUM(CASE WHEN o.PlacedAt>='20261001' THEN l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0 ELSE 0 END) B FROM Sales.Orders o JOIN Sales.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' AND ((o.PlacedAt>='20251001' AND o.PlacedAt<'20251101') OR (o.PlacedAt>='20261001' AND o.PlacedAt<'20261101')) GROUP BY o.StoreId) SELECT TOP 5 st.StoreName, CAST(A AS decimal(14,2)) Oct2025, CAST(B AS decimal(14,2)) Oct2026, CAST(B-A AS decimal(14,2)) Change FROM S JOIN Sales.Stores st ON st.StoreId=S.StoreId WHERE st.ClosedOn IS NULL ORDER BY B-A",
+    "wrong": "WITH S AS (SELECT o.StoreId, SUM(CASE WHEN o.PlacedAt<'20251031' THEN l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0 ELSE 0 END) A, SUM(CASE WHEN o.PlacedAt>='20261001' THEN l.Quantity*l.UnitPrice*(100-l.DiscountPct)/100.0 ELSE 0 END) B FROM Sales.Orders o JOIN Sales.OrderLines l ON l.OrderId=o.OrderId WHERE o.Status='Completed' AND (o.PlacedAt BETWEEN '20251001' AND '20251031' OR o.PlacedAt BETWEEN '20261001' AND '20261031') GROUP BY o.StoreId) SELECT TOP 5 st.StoreName, CAST(A AS decimal(14,2)) Oct2025, CAST(B AS decimal(14,2)) Oct2026, CAST(B-A AS decimal(14,2)) Change FROM S JOIN Sales.Stores st ON st.StoreId=S.StoreId WHERE st.ClosedOn IS NULL ORDER BY B-A",
+    "type": "sql",
+    "db": "chain"
+  }
+]

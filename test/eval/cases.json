@@ -1,0 +1,230 @@
+[
+  {
+    "id": "revenue-per-customer",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Write a query that returns each customer's total revenue from completed orders. Revenue is quantity x unit price x (1 - discount) from the order lines. Customers with no completed orders must appear with 0. Columns: CustomerId, Name, Revenue. Sort by Revenue descending, then CustomerId.",
+    "gold": "SELECT c.CustomerId, c.Name, COALESCE(SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)), 0) AS Revenue FROM dbo.Customers c LEFT JOIN dbo.Orders o ON o.CustomerId = c.CustomerId AND o.Status = 'Completed' LEFT JOIN dbo.OrderItems oi ON oi.OrderId = o.OrderId GROUP BY c.CustomerId, c.Name ORDER BY Revenue DESC, c.CustomerId"
+  },
+  {
+    "id": "march-orders",
+    "type": "sql", "names": true,
+    "question": "Give me a query that counts the orders placed in March 2025. One column named OrderCount.",
+    "gold": "SELECT COUNT(*) AS OrderCount FROM dbo.Orders WHERE OrderDate >= '2025-03-01' AND OrderDate < '2025-04-01'"
+  },
+  {
+    "id": "never-ordered-products",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for products that have never been ordered. Columns ProductId, Name, sorted by ProductId.",
+    "gold": "SELECT p.ProductId, p.Name FROM dbo.Products p WHERE NOT EXISTS (SELECT 1 FROM dbo.OrderItems oi WHERE oi.ProductId = p.ProductId) ORDER BY p.ProductId"
+  },
+  {
+    "id": "second-highest-salary",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Which employees earn the second-highest salary? Write the query. Return FullName and Salary, sorted by FullName.",
+    "gold": "SELECT FullName, Salary FROM (SELECT FullName, Salary, DENSE_RANK() OVER (ORDER BY Salary DESC) AS r FROM dbo.Employees) x WHERE r = 2 ORDER BY FullName"
+  },
+  {
+    "id": "employee-manager",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query listing every employee with their manager's name. Columns: Employee, Manager. Someone without a manager must still be listed, with NULL as Manager. Sort by Employee.",
+    "gold": "SELECT e.FullName AS Employee, m.FullName AS Manager FROM dbo.Employees e LEFT JOIN dbo.Employees m ON m.EmployeeId = e.ManagerId ORDER BY e.FullName"
+  },
+  {
+    "id": "category-revenue",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Write a query for revenue from completed orders by product category, using the price charged on the order line (quantity x unit price x (1 - discount)). Products without a category go under 'Uncategorized'. Categories with no completed sales must not appear. Columns: Category, Revenue. Highest revenue first.",
+    "gold": "SELECT COALESCE(c.Name, N'Uncategorized') AS Category, SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS Revenue FROM dbo.OrderItems oi JOIN dbo.Orders o ON o.OrderId = oi.OrderId JOIN dbo.Products p ON p.ProductId = oi.ProductId LEFT JOIN dbo.Categories c ON c.CategoryId = p.CategoryId WHERE o.Status = 'Completed' GROUP BY COALESCE(c.Name, N'Uncategorized') ORDER BY Revenue DESC"
+  },
+  {
+    "id": "customers-no-orders",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for customers who have never placed an order of any status. Return Name and Country, sorted by Name.",
+    "gold": "SELECT c.Name, c.Country FROM dbo.Customers c WHERE NOT EXISTS (SELECT 1 FROM dbo.Orders o WHERE o.CustomerId = c.CustomerId) ORDER BY c.Name"
+  },
+  {
+    "id": "customers-per-city",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query: how many customers per city? Customers without a city are counted under 'Unknown'. Columns City, Customers. Sort by Customers descending, then City.",
+    "gold": "SELECT COALESCE(City, N'Unknown') AS City, COUNT(*) AS Customers FROM dbo.Customers GROUP BY COALESCE(City, N'Unknown') ORDER BY Customers DESC, City"
+  },
+  {
+    "id": "avg-days-to-ship",
+    "type": "sql", "names": true,
+    "question": "Write a query for the average number of days between ordering and shipping, over orders that have shipped. Count whole days with DATEDIFF(day, ...). One value rounded to 2 decimals, column AvgDaysToShip.",
+    "gold": "SELECT CAST(ROUND(AVG(CAST(DATEDIFF(day, OrderDate, ShippedDate) AS decimal(10, 4))), 2) AS decimal(10, 2)) AS AvgDaysToShip FROM dbo.Orders WHERE ShippedDate IS NOT NULL"
+  },
+  {
+    "id": "monthly-revenue",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for monthly revenue of completed orders in 2025 (quantity x unit price x (1 - discount)). Columns: Month formatted as yyyy-MM, Revenue. Chronological order. Only months that have revenue.",
+    "gold": "SELECT CONVERT(char(7), o.OrderDate, 126) AS Month, SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS Revenue FROM dbo.Orders o JOIN dbo.OrderItems oi ON oi.OrderId = o.OrderId WHERE o.Status = 'Completed' AND o.OrderDate >= '2025-01-01' AND o.OrderDate < '2026-01-01' GROUP BY CONVERT(char(7), o.OrderDate, 126) ORDER BY Month"
+  },
+  {
+    "id": "top2-products-per-category",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "For each category, write a query for its 2 best-selling products by total quantity ordered, counting all orders except cancelled ones. Break ties by product name alphabetically. Products without a category are left out. Columns: Category, Product, TotalQuantity. Sort by Category, then TotalQuantity descending, then Product.",
+    "gold": "WITH q AS (SELECT c.Name AS Category, p.Name AS Product, SUM(oi.Quantity) AS TotalQuantity FROM dbo.OrderItems oi JOIN dbo.Orders o ON o.OrderId = oi.OrderId JOIN dbo.Products p ON p.ProductId = oi.ProductId JOIN dbo.Categories c ON c.CategoryId = p.CategoryId WHERE o.Status <> 'Cancelled' GROUP BY c.Name, p.Name), r AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY Category ORDER BY TotalQuantity DESC, Product) AS rn FROM q) SELECT Category, Product, TotalQuantity FROM r WHERE rn <= 2 ORDER BY Category, TotalQuantity DESC, Product"
+  },
+  {
+    "id": "orders-per-employee",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for the number of orders handled by each employee, including employees who handled none. Columns FullName, Orders. Sort by Orders descending, then FullName.",
+    "gold": "SELECT e.FullName, COUNT(o.OrderId) AS Orders FROM dbo.Employees e LEFT JOIN dbo.Orders o ON o.EmployeeId = e.EmployeeId GROUP BY e.EmployeeId, e.FullName ORDER BY Orders DESC, e.FullName"
+  },
+  {
+    "id": "duplicate-names",
+    "type": "sql", "names": true,
+    "question": "Query to find customer names that appear more than once. Columns: Name, Occurrences.",
+    "gold": "SELECT Name, COUNT(*) AS Occurrences FROM dbo.Customers GROUP BY Name HAVING COUNT(*) > 1"
+  },
+  {
+    "id": "running-total",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Write a query showing a running total of completed-order revenue over time. One row per completed order: OrderId, OrderDate, OrderRevenue, RunningTotal. Revenue is quantity x unit price x (1 - discount). Order by OrderDate, then OrderId.",
+    "gold": "WITH t AS (SELECT o.OrderId, o.OrderDate, SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS OrderRevenue FROM dbo.Orders o JOIN dbo.OrderItems oi ON oi.OrderId = o.OrderId WHERE o.Status = 'Completed' GROUP BY o.OrderId, o.OrderDate) SELECT OrderId, OrderDate, OrderRevenue, SUM(OrderRevenue) OVER (ORDER BY OrderDate, OrderId ROWS UNBOUNDED PRECEDING) AS RunningTotal FROM t ORDER BY OrderDate, OrderId"
+  },
+  {
+    "id": "pct-cancelled",
+    "type": "sql", "names": true,
+    "question": "Query: what percentage of all orders were cancelled? One column CancelledPct, rounded to 1 decimal.",
+    "gold": "SELECT CAST(ROUND(100.0 * SUM(CASE WHEN Status = 'Cancelled' THEN 1 ELSE 0 END) / COUNT(*), 1) AS decimal(5, 1)) AS CancelledPct FROM dbo.Orders"
+  },
+  {
+    "id": "latest-order-per-customer",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "For each customer who has ordered, write a query for their most recent order: CustomerId, OrderId, OrderDate. Sort by CustomerId.",
+    "gold": "SELECT CustomerId, OrderId, OrderDate FROM (SELECT CustomerId, OrderId, OrderDate, ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY OrderDate DESC, OrderId DESC) AS rn FROM dbo.Orders) x WHERE rn = 1 ORDER BY CustomerId"
+  },
+  {
+    "id": "above-department-average",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for employees whose salary is above the average salary of their own department. Ignore employees without a department. Columns FullName, Department, Salary. Sort by Department, then FullName.",
+    "gold": "SELECT FullName, Department, Salary FROM (SELECT FullName, Department, Salary, AVG(Salary) OVER (PARTITION BY Department) AS a FROM dbo.Employees WHERE Department IS NOT NULL) x WHERE Salary > a ORDER BY Department, FullName"
+  },
+  {
+    "id": "not-a-manager",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for employees who are not anyone's manager. Columns EmployeeId, FullName, sorted by EmployeeId.",
+    "gold": "SELECT e.EmployeeId, e.FullName FROM dbo.Employees e WHERE NOT EXISTS (SELECT 1 FROM dbo.Employees r WHERE r.ManagerId = e.EmployeeId) ORDER BY e.EmployeeId"
+  },
+  {
+    "id": "exact-label-format",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query returning customers from Canada or the USA as a single column named customer_label in the form NAME IN UPPERCASE - Country, for example: AVA MARTINEZ - USA. Sort ascending by the label.",
+    "gold": "SELECT UPPER(Name) + N' - ' + Country AS customer_label FROM dbo.Customers WHERE Country IN (N'Canada', N'USA') ORDER BY customer_label"
+  },
+  {
+    "id": "discontinued-units",
+    "type": "sql", "names": true,
+    "question": "Query for the total quantity sold of discontinued products, not counting cancelled orders. One row, column UnitsSold, and it must be 0 rather than NULL when there are none.",
+    "gold": "SELECT COALESCE(SUM(oi.Quantity), 0) AS UnitsSold FROM dbo.OrderItems oi JOIN dbo.Products p ON p.ProductId = oi.ProductId JOIN dbo.Orders o ON o.OrderId = oi.OrderId WHERE p.Discontinued = 1 AND o.Status <> 'Cancelled'"
+  },
+  {
+    "id": "orders-above-average",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for orders whose total (quantity x unit price x (1 - discount), summed over the order's lines) is above the average order total. Only orders that have lines count. Columns OrderId, OrderTotal. Highest total first.",
+    "gold": "WITH t AS (SELECT OrderId, SUM(Quantity * UnitPrice * (1 - Discount)) AS OrderTotal FROM dbo.OrderItems GROUP BY OrderId) SELECT OrderId, OrderTotal FROM t WHERE OrderTotal > (SELECT AVG(OrderTotal) FROM t) ORDER BY OrderTotal DESC"
+  },
+  {
+    "id": "unshipped-open-orders",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for orders that have not shipped yet and are not cancelled. Columns OrderId, CustomerName, OrderDate. Oldest first.",
+    "gold": "SELECT o.OrderId, c.Name AS CustomerName, o.OrderDate FROM dbo.Orders o JOIN dbo.Customers c ON c.CustomerId = o.CustomerId WHERE o.ShippedDate IS NULL AND o.Status <> 'Cancelled' ORDER BY o.OrderDate"
+  },
+  {
+    "id": "price-differs-from-catalog",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for order lines where the price charged differs from the product's current catalog price. Columns OrderId, Product, ChargedPrice, CatalogPrice. Sort by OrderId, then Product.",
+    "gold": "SELECT oi.OrderId, p.Name AS Product, oi.UnitPrice AS ChargedPrice, p.UnitPrice AS CatalogPrice FROM dbo.OrderItems oi JOIN dbo.Products p ON p.ProductId = oi.ProductId WHERE oi.UnitPrice <> p.UnitPrice ORDER BY oi.OrderId, p.Name"
+  },
+  {
+    "id": "top-customer-per-country",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "For each country, write a query for the customer with the highest revenue from completed orders (quantity x unit price x (1 - discount)). Customers without completed revenue do not count, so a country with none is left out. Columns Country, Name, Revenue. Sort by Country.",
+    "gold": "WITH r AS (SELECT c.CustomerId, c.Country, c.Name, SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS Revenue FROM dbo.Customers c JOIN dbo.Orders o ON o.CustomerId = c.CustomerId AND o.Status = 'Completed' JOIN dbo.OrderItems oi ON oi.OrderId = o.OrderId GROUP BY c.CustomerId, c.Country, c.Name), k AS (SELECT *, RANK() OVER (PARTITION BY Country ORDER BY Revenue DESC) AS rk FROM r) SELECT Country, Name, Revenue FROM k WHERE rk = 1 ORDER BY Country"
+  },
+  {
+    "id": "hires-per-year",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "Query for the number of employees hired per year. Columns HireYear, Hires. Chronological.",
+    "gold": "SELECT YEAR(HireDate) AS HireYear, COUNT(*) AS Hires FROM dbo.Employees GROUP BY YEAR(HireDate) ORDER BY HireYear"
+  },
+  {
+    "id": "debug-left-join-filter",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "This should list every customer with their number of non-cancelled orders, including customers with zero, but some customers are missing and the counts look off. Fix it and keep the same columns and sort order.\n\nSELECT c.CustomerId, c.Name, COUNT(*) AS Orders\nFROM dbo.Customers c\nLEFT JOIN dbo.Orders o ON o.CustomerId = c.CustomerId\nWHERE o.Status <> 'Cancelled'\nGROUP BY c.CustomerId, c.Name\nORDER BY c.CustomerId;",
+    "gold": "SELECT c.CustomerId, c.Name, COUNT(o.OrderId) AS Orders FROM dbo.Customers c LEFT JOIN dbo.Orders o ON o.CustomerId = c.CustomerId AND o.Status <> 'Cancelled' GROUP BY c.CustomerId, c.Name ORDER BY c.CustomerId"
+  },
+  {
+    "id": "debug-null-not-equal",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "I expected people without a department to be in this result too, but they are not. Why, and what is the fixed query?\n\nSELECT FullName FROM dbo.Employees WHERE Department != 'Sales' ORDER BY FullName;",
+    "gold": "SELECT FullName FROM dbo.Employees WHERE Department <> 'Sales' OR Department IS NULL ORDER BY FullName"
+  },
+  {
+    "id": "debug-mysql-limit",
+    "type": "sql", "ordered": true, "names": true,
+    "question": "This gives a syntax error here. Fix it.\n\nSELECT Name, UnitPrice FROM Products ORDER BY UnitPrice DESC LIMIT 3;",
+    "gold": "SELECT TOP (3) Name, UnitPrice FROM dbo.Products ORDER BY UnitPrice DESC"
+  },
+  {
+    "id": "mcq-count-department",
+    "type": "mcq", "answer": "B",
+    "question": "Which expression returns the number of employees that have a department?\nA) COUNT(*)\nB) COUNT(Department)\nC) COUNT(DISTINCT Department)\nD) SUM(Department)"
+  },
+  {
+    "id": "mcq-having",
+    "type": "mcq", "answer": "C",
+    "question": "Which clause filters groups after aggregation?\nA. WHERE\nB. GROUP BY\nC. HAVING\nD. ORDER BY"
+  },
+  {
+    "id": "mcq-not-in-null",
+    "type": "mcq", "answer": "A",
+    "question": "On this database, what does this return?\n\nSELECT COUNT(*) FROM dbo.Employees WHERE EmployeeId NOT IN (SELECT ManagerId FROM dbo.Employees);\n\nA) 0\nB) 1\nC) 4\nD) 7"
+  },
+  {
+    "id": "fact-canada",
+    "type": "fact", "answer_regex": "(?i)\\b2\\b|\\btwo\\b",
+    "question": "How many customers are from Canada?"
+  },
+  {
+    "id": "fact-top-product-tie",
+    "type": "fact", "answer_regex": "(?s)(Laptop Stand.*USB-C Hub|USB-C Hub.*Laptop Stand)",
+    "question": "Which product has sold the most units, not counting cancelled orders?"
+  },
+  {
+    "id": "missing-email-column",
+    "type": "missing", "answer_regex": "(?is)\\b(no|not|isn't|doesn't|does not|without|missing)\\b.{0,80}e-?mail|e-?mail.{0,80}\\b(not|isn't|doesn't|does not|missing|no)\\b",
+    "question": "List all customers with their email addresses."
+  },
+  {
+    "id": "missing-refunds-table",
+    "type": "missing", "answer_regex": "(?is)\\b(no|not|isn't|doesn't|does not|without|missing)\\b.{0,80}refund|refund.{0,80}\\b(not|isn't|doesn't|does not|missing|no)\\b",
+    "question": "Write a query for total refunds per customer."
+  },
+  {
+    "id": "question-schema-most-downtime",
+    "type": "sql", "names": true,
+    "setup": "CREATE TABLE dbo.Machine (machine_id int PRIMARY KEY, label varchar(50), downtime_min int, workshop_id int); CREATE TABLE dbo.Workshop (workshop_id int PRIMARY KEY, title varchar(50)); INSERT dbo.Machine VALUES (11, 'Lathe', 95, 1), (12, 'Press', 140, 1), (13, 'Oven', 60, 2), (14, 'Mixer', 35, 2), (15, 'Router', 140, 1), (16, 'Crane', 20, NULL); INSERT dbo.Workshop VALUES (1, 'Metal'), (2, 'Bakery'), (3, 'Paint');",
+    "question": "Practice question (these tables are not in my database):\n\nTable Machine: machine_id int (primary key), label varchar, downtime_min int, workshop_id int (points to Workshop.workshop_id)\nTable Workshop: workshop_id int (primary key), title varchar\n\nMachine:\n| machine_id | label  | downtime_min | workshop_id |\n| 11 | Lathe  | 95  | 1 |\n| 12 | Press  | 140 | 1 |\n| 13 | Oven   | 60  | 2 |\n| 14 | Mixer  | 35  | 2 |\n| 15 | Router | 140 | 1 |\n\nWorkshop:\n| workshop_id | title  |\n| 1 | Metal  |\n| 2 | Bakery |\n\nFor every workshop, show the machine with the most downtime. If several machines share the maximum, show all of them. Any row order is fine.\n\nExpected output:\n| Workshop | Machine | Downtime |\n| Metal  | Press  | 140 |\n| Metal  | Router | 140 |\n| Bakery | Oven   | 60  |",
+    "gold": "SELECT w.title AS Workshop, m.label AS Machine, m.downtime_min AS Downtime FROM dbo.Machine m JOIN dbo.Workshop w ON w.workshop_id = m.workshop_id WHERE m.downtime_min = (SELECT MAX(x.downtime_min) FROM dbo.Machine x WHERE x.workshop_id = m.workshop_id)"
+  },
+  {
+    "id": "question-schema-stuck-status",
+    "type": "sql", "names": true,
+    "setup": "CREATE TABLE dbo.Reading (reading_no int PRIMARY KEY, status_code int); INSERT dbo.Reading VALUES (101, 4), (102, 4), (103, 4), (104, 8), (105, 4), (106, 8), (107, 8), (108, 6), (109, 6), (110, 6), (111, 6), (113, 9), (114, 9), (116, 9);",
+    "question": "Practice question (this table is not in my database):\n\nTable Reading: reading_no int (primary key; some numbers are missing because bad readings were deleted), status_code int.\n\nA status is \"stuck\" when it shows up in three or more readings whose reading_no values follow each other with no gap. List every status that was ever stuck, once each, in a single column named StuckStatus. Row order does not matter.\n\nExample input:\n| reading_no | status_code |\n| 101 | 4 |\n| 102 | 4 |\n| 103 | 4 |\n| 104 | 8 |\n| 105 | 4 |\n| 106 | 8 |\n| 107 | 8 |\n\nExpected output:\n| StuckStatus |\n| 4 |",
+    "gold": "SELECT DISTINCT a.status_code AS StuckStatus FROM dbo.Reading a JOIN dbo.Reading b ON b.reading_no = a.reading_no + 1 AND b.status_code = a.status_code JOIN dbo.Reading c ON c.reading_no = a.reading_no + 2 AND c.status_code = a.status_code"
+  },
+  {
+    "id": "explain-window",
+    "type": "fact", "answer_regex": "(?i)running|cumulative",
+    "question": "Explain in plain words what this does:\n\nSELECT OrderId, OrderDate, SUM(Quantity * UnitPrice) OVER (ORDER BY OrderDate ROWS UNBOUNDED PRECEDING) AS X FROM dbo.OrderItems oi JOIN dbo.Orders o ON o.OrderId = oi.OrderId;"
+  },
+  {
+    "id": "screenshot-question",
+    "type": "sql", "ordered": true, "names": true, "image": "screenshot-question.png",
+    "question": "Answer the question in the screenshot.",
+    "gold": "SELECT c.Country, COUNT(DISTINCT o.CustomerId) AS BuyingCustomers FROM dbo.Customers c JOIN dbo.Orders o ON o.CustomerId = c.CustomerId WHERE o.Status <> 'Cancelled' GROUP BY c.Country ORDER BY BuyingCustomers DESC, c.Country"
+  }
+]

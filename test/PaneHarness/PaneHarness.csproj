@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs the real chat control outside SSMS, so it can be driven and photographed in tests.
+       It compiles the pane's own source files; nothing here ships. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>SqlAgent.Ssms</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\SqlAgent.Ssms\ChatControl.cs" Link="Pane\ChatControl.cs" />
+    <Compile Include="..\..\src\SqlAgent.Ssms\ClaudeRunner.cs" Link="Pane\ClaudeRunner.cs" />
+    <Compile Include="..\..\src\SqlAgent.Ssms\LocalAi.cs" Link="Pane\LocalAi.cs" />
+    <Compile Include="..\..\src\SqlAgent.Ssms\Markdown.cs" Link="Pane\Markdown.cs" />
+    <Compile Include="..\..\src\SqlAgent.Ssms\Mentions.cs" Link="Pane\Mentions.cs" />
+    <Compile Include="..\..\src\SqlAgent.Ssms\SqlText.cs" Link="Pane\SqlText.cs" />
+    <EmbeddedResource Include="..\..\src\SqlAgent.Ssms\Prompt.txt" LogicalName="SqlAgent.Prompt.txt" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+</Project>

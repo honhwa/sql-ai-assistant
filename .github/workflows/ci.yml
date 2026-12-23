@@ -1,0 +1,24 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    # The SSMS extension is not built here: it references assemblies that only exist in an SSMS install.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the MCP server
+        run: dotnet publish src/SqlAgent.Mcp -c Release -o artifacts/mcp
+      - name: Safety gate and lint self-test
+        run: artifacts/mcp/SqlAgent.Mcp.exe --self-test
+      - name: Unit tests
+        run: dotnet run --project test/SqlAgent.Tests -c Release -- unit

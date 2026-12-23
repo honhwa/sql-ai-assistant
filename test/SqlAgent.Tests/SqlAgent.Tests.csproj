@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit tests for the pane's parsing code, plus the SQL accuracy evaluation.
+       It compiles the pane's own ClaudeRunner, Markdown and SqlText sources, so what is tested is what ships. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>SqlAgent.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\SqlAgent.Ssms\ClaudeRunner.cs" Link="Pane\ClaudeRunner.cs" />
+    <Compile Include="..\..\src\SqlAgent.Ssms\LocalAi.cs" Link="Pane\LocalAi.cs" />
+    <Compile Include="..\..\src\SqlAgent.Ssms\Markdown.cs" Link="Pane\Markdown.cs" />
+    <Compile Include="..\..\src\SqlAgent.Ssms\Mentions.cs" Link="Pane\Mentions.cs" />
+    <Compile Include="..\..\src\SqlAgent.Ssms\SqlText.cs" Link="Pane\SqlText.cs" />
+    <EmbeddedResource Include="..\..\src\SqlAgent.Ssms\Prompt.txt" LogicalName="SqlAgent.Prompt.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.3" />
+    <PackageReference Include="ModelContextProtocol" Version="2.2.0" />
+    <!-- SqlClient pulls in 9.0.13, which has known vulnerabilities -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+  </ItemGroup>
+
+</Project>
