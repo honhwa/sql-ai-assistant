@@ -3,10 +3,10 @@
 <p align="center"><b>Ask your database a question in plain English. Get an answer you can check.</b></p>
 
 <p align="center">
-  <a href="https://github.com/user-attachments/assets/afc9f2c6-9097-4ade-b110-2993879fa614"><img src="docs/media/explainer-preview.webp" width="860" alt="Animated preview: a retail chain with 250,000 customers asks which good customers it is losing. The assistant follows the tables, avoids three traps and answers: 15,522 customers and $42.7 million"></a>
+  <a href="#explainer"><img src="docs/media/explainer-preview.webp" width="860" alt="Animated preview: a retail chain with 250,000 customers asks which good customers it is losing. The assistant follows the tables, avoids three traps and answers: 15,522 customers and $42.7 million"></a>
 </p>
 
-<p align="center">
+<p align="center" id="explainer">
   <b>▶ Watch the three-minute explainer with sound</b>
 </p>
 
