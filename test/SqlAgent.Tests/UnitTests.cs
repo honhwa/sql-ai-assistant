@@ -121,6 +121,14 @@ static class UnitTests
         bool Fabricated(string text) => ClaudeRunner.LooksFabricated(new Newtonsoft.Json.Linq.JObject { ["message"] = new Newtonsoft.Json.Linq.JObject { ["content"] = new Newtonsoft.Json.Linq.JArray(new Newtonsoft.Json.Linq.JObject { ["type"] = "text", ["text"] = text }) } });
         Check(Fabricated("<function_results>made up</function_results>") && !Fabricated("SELECT 1"), "typed-out tool results are recognised");
 
+        // --- Scoring the public BIRD questions
+        List<List<string>> Rows(params string[] rows) => rows.Select(r => r.Split('|').ToList()).ToList();
+        Check(Eval.BirdCompare(Rows("a|1", "b|2"), Rows("b|2", "a|1", "a|1")) == null, "row order and repeated rows don't count");
+        Check(Eval.BirdCompare(Rows("0.333333333333333"), Rows("0.333333")) == null && Eval.BirdCompare(Rows("0.3333"), Rows("0.3334")) != null, "only rounding in the sixth digit is forgiven");
+        Check(Eval.BirdCompare(Rows("a|1"), Rows("1|a")) != null && Eval.BirdCompare(Rows("a"), Rows("a|1")) != null, "swapped or extra columns fail");
+        Check(Eval.BirdCompare(Rows("a", "b"), Rows("a")) != null && Eval.BirdCompare(Rows("a"), Rows("a", "b")) != null && Eval.BirdCompare(Rows("a"), Rows("A")) != null && Eval.BirdCompare(Rows("a"), new()) != null, "missing, extra and different rows fail");
+        Check(Eval.BirdValue(new DateTime(1998, 7, 5)) == Eval.BirdValue("1998-07-05") && Eval.BirdValue("2010-07-19 19:39:08.0") == Eval.BirdValue(new DateTime(2010, 7, 19, 19, 39, 8)) && Eval.BirdValue(5L) == Eval.BirdValue(5.0m), "the same date or number reads the same from both databases");
+
         Console.WriteLine(_failed == 0 ? "unit tests passed" : $"{_failed} unit test(s) FAILED");
         return _failed == 0 ? 0 : 1;
     }

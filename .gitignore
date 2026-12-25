@@ -4,3 +4,4 @@ obj/
 .vs/
 *.local.env
 artifacts/
+test/public-data/

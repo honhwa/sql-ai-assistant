@@ -21,14 +21,15 @@ static class Eval
     {
         public string id, type, question, gold, setup, answer, answer_regex, image, db, skill, wrong;
         public bool ordered, names;
-        public string Database => setup != null ? "EvalScratch" : db == "market" ? "EvalMarket" : db == "chain" ? "RetailChain" : "EvalShop";
+        public List<List<string>> expected; // BIRD: the rows its published answer returns on its original files
+        public string Database => expected != null ? db : setup != null ? "EvalScratch" : db == "market" ? "EvalMarket" : db == "chain" ? "RetailChain" : "EvalShop";
     }
 
 #pragma warning restore CS0649
 
     sealed class Outcome
     {
-        public string Id, Type, Skill, Verdict, Detail, Answer;
+        public string Id, Type, Skill, Verdict, Detail, Answer, Model;
         public bool Pass;
         public double Seconds, Cost;
         public int ToolCalls, ProseWords;
@@ -56,16 +57,18 @@ static class Eval
         var server = TestServer(root);
 
         var large = args.Contains("--large"); // questions on the large RetailChain database, built once by test/seed-retailchain.sql
-        if (!large)
+        var bird = args.Contains("--bird"); // 500 public questions on 11 public databases, loaded once by test/public/load.py
+        if (!large && !bird)
         {
             Console.WriteLine("Seeding the test databases...");
             await SeedAsync(server, root);
         }
 
-        var cases = (large ? new[] { "cases-large.json" } : new[] { "cases.json", "cases-hard.json" })
-            .SelectMany(f => JsonConvert.DeserializeObject<List<Case>>(File.ReadAllText(Path.Combine(root, "test", "eval", f))))
+        var cases = (bird ? BirdCases(root) : (large ? new[] { "cases-large.json" } : new[] { "cases.json", "cases-hard.json" })
+            .SelectMany(f => JsonConvert.DeserializeObject<List<Case>>(File.ReadAllText(Path.Combine(root, "test", "eval", f)))))
             .Where(c => filter == null || c.id.Contains(filter)).ToList();
 
+        if (bird && args.Contains("--gold")) return await BirdGoldAsync(server, cases);
         if (args.Contains("--gold")) // print what the known-correct queries return, to review the suite itself
         {
             var problems = 0;
@@ -80,25 +83,47 @@ static class Eval
         }
 
         Console.WriteLine($"Running {cases.Count} cases, config={config}, model={_local ?? model ?? "(default)"}, server={serverDir}");
-        var outcomes = new List<Outcome>();
+        // The public test is long, so finished questions are kept and the same command carries on after a stop. No question is ever asked twice.
+        var progress = bird && filter == null ? Path.Combine(root, "test", "public-data", "bird", $"run-{config}{(model == null ? "" : "-" + model)}{(_local == null ? "" : "-local-" + _local.Replace(':', '-'))}.jsonl") : null;
+        var outcomes = progress != null && File.Exists(progress) ? File.ReadLines(progress).Select(JsonConvert.DeserializeObject<Outcome>).ToList() : new List<Outcome>();
+        var finished = outcomes.Select(o => o.Id).ToHashSet();
+        var stopped = false;
         using var gate = new SemaphoreSlim(parallel);
-        await Task.WhenAll(cases.Select(async c =>
+        await Task.WhenAll(cases.Where(c => !finished.Contains(c.id)).Select(async c =>
         {
             await gate.WaitAsync();
             try
             {
+                if (stopped) return;
                 var outcome = await RunCaseAsync(c, config, serverDir, model, server, root);
-                lock (outcomes) outcomes.Add(outcome);
+                // a used-up plan or a lost connection says nothing about accuracy; running out of time does
+                if (progress != null && Regex.IsMatch(outcome.Answer, @"(?m)^ERROR: (?!.*cancel)"))
+                {
+                    stopped = true;
+                    Console.WriteLine($"STOP  {c.id}  {outcome.Answer}");
+                    return;
+                }
+                lock (outcomes)
+                {
+                    outcomes.Add(outcome);
+                    if (progress != null) File.AppendAllText(progress, JsonConvert.SerializeObject(outcome) + "\n");
+                }
                 Console.WriteLine($"{(outcome.Pass ? "PASS" : "FAIL")}  {c.id,-36} {outcome.Seconds,5:0.0}s  {outcome.Verdict}");
             }
             finally { gate.Release(); }
         }));
 
+        if (stopped)
+        {
+            Console.WriteLine($"\nStopped with {outcomes.Count} of {cases.Count} done. Run the same command to continue.");
+            return 1;
+        }
+
         outcomes = outcomes.OrderBy(o => cases.FindIndex(c => c.id == o.Id)).ToList();
         var report = Report(config, _local ?? model, outcomes);
         var resultsDir = Path.Combine(root, "test", "eval", "results");
         Directory.CreateDirectory(resultsDir);
-        File.WriteAllText(Path.Combine(resultsDir, $"{config}{(large ? "-large" : "")}{(model == null ? "" : "-" + model)}{(_local == null ? "" : "-local-" + _local.Replace(':', '-'))}.md"), report);
+        File.WriteAllText(Path.Combine(resultsDir, $"{config}{(large ? "-large" : bird ? "-bird" : "")}{(model == null ? "" : "-" + model)}{(_local == null ? "" : "-local-" + _local.Replace(':', '-'))}.md"), report);
         Console.WriteLine("\n" + report.Substring(0, report.IndexOf("\n## Answers", StringComparison.Ordinal)));
         return outcomes.All(o => o.Pass) ? 0 : 1;
     }
@@ -157,6 +182,9 @@ static class Eval
                         if ((string)b["type"] == "text") final.AppendLine((string)b["text"]);
                         if ((string)b["type"] == "tool_use") { outcome.ToolCalls++; final.Clear(); }
                     }
+                    break;
+                case "system":
+                    outcome.Model = (string)e["model"] ?? outcome.Model;
                     break;
                 case "result":
                     outcome.Cost = (double?)e["total_cost_usd"] ?? 0;
@@ -221,6 +249,7 @@ static class Eval
 
     static async Task<(bool, string, string)> ScoreSqlAsync(Case c, string sql, string server)
     {
+        if (c.expected != null) return await ScoreBirdAsync(c, sql, server);
         foreach (var database in c.db == "market" ? new[] { c.Database, HiddenCopy } : new[] { c.Database })
         {
             var where = database == HiddenCopy ? " on the hidden copy" : "";
@@ -230,6 +259,91 @@ static class Eval
             if (difference != null) return (false, difference + where, "expected:\n" + Show(gold) + "\ngot:\n" + Show(candidate));
         }
         return (true, c.db == "market" ? "rows match on both copies" : "rows match", null);
+    }
+
+    // --- BIRD Mini-Dev: questions and correct answers written by other people (see test/public/load.py)
+
+    static IEnumerable<Case> BirdCases(string root)
+    {
+        using var reader = new JsonTextReader(File.OpenText(Path.Combine(root, "test", "public-data", "bird", "expected.json"))) { DateParseHandling = DateParseHandling.None };
+        var published = File.ReadLines(Path.Combine(root, "test", "public-data", "bird", "questions.jsonl")).Select(JObject.Parse).ToDictionary(q => (int)q["question_id"], q => (string)q["SQL"]);
+        return JArray.Load(reader).Select(q => new Case
+        {
+            gold = published[(int)q["id"]],
+            id = $"bird-{(int)q["id"]:000}", type = "sql", db = (string)q["db"], skill = (string)q["db"],
+            // the published question and its hint, plus the same demand BIRD's own prompt makes: only the columns asked for
+            question = $"{q["question"]}\n{((string)q["evidence"] is { Length: > 0 } hint ? "Hint: " + hint + "\n" : "")}Answer with one SELECT that returns only the information the question asks for, with no extra columns.",
+            expected = q["rows"].Select(r => r.Select(v => BirdValue(((JValue)v).Value)).ToList()).ToList(),
+        }).ToList();
+    }
+
+    // Checks the loading and the scoring without Claude: BIRD's own SQLite answers, on SQL Server. The ones that use
+    // SQLite-only functions can't run there; every one that does run must score as correct.
+    static async Task<int> BirdGoldAsync(string server, List<Case> cases)
+    {
+        int same = 0, cannotRun = 0, differ = 0;
+        await Parallel.ForEachAsync(cases, new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (c, _) =>
+        {
+            var sql = Regex.Replace(Regex.Replace(c.gold, "`([^`]+)`", "[$1]"), @"\bLIMIT\s+(\d+)", "OFFSET 0 ROWS FETCH NEXT $1 ROWS ONLY", RegexOptions.IgnoreCase);
+            sql = Regex.Replace(sql, @"\bAVG\(\s*(DISTINCT\b)?", "AVG($1 1.0*", RegexOptions.IgnoreCase); // SQL Server averages whole numbers as whole numbers
+            var (pass, verdict, detail) = await ScoreBirdAsync(c, sql, server);
+            if (pass) Interlocked.Increment(ref same);
+            else if (verdict == "SQL failed")
+            {
+                Interlocked.Increment(ref cannotRun);
+                Console.WriteLine($"can't run {c.id}: {detail.ReplaceLineEndings(" ")}");
+            }
+            else
+            {
+                Interlocked.Increment(ref differ);
+                Console.WriteLine($"\n## {c.id} {c.db}: {verdict}\n{sql}\n{detail}");
+            }
+        });
+        Console.WriteLine($"\n{same} published answers give the same rows on SQL Server, {differ} differ, {cannotRun} could not run (SQLite-only syntax, or over the time limit).");
+        return differ;
+    }
+
+    internal static string BirdValue(object v)
+    {
+        if (v is null or DBNull) return "NULL";
+        if (v is bool b) return b ? "1" : "0";
+        if (v is DateTime d) return d.ToString("yyyy-MM-dd HH:mm:ss");
+        if (v is not string s) return Convert.ToDouble(v, CultureInfo.InvariantCulture).ToString("R", CultureInfo.InvariantCulture);
+        if (Regex.IsMatch(s, @"^\d{4}-\d\d-\d\d$")) return s + " 00:00:00";
+        return Regex.Replace(s, @"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\.0+$", "$1");
+    }
+
+    // SQLite and SQL Server round division differently, so numbers may differ in the sixth digit.
+    static bool BirdSame(List<string> a, List<string> b) => a.Zip(b).All(p => p.First == p.Second
+        || double.TryParse(p.First, NumberStyles.Float, CultureInfo.InvariantCulture, out var x) && double.TryParse(p.Second, NumberStyles.Float, CultureInfo.InvariantCulture, out var y)
+           && Math.Abs(x - y) <= Math.Max(1e-6, 1e-5 * Math.Abs(y)));
+
+    // BIRD's rule: the same set of rows, with the columns in the order asked. Row order and repeated rows don't count.
+    internal static string BirdCompare(List<List<string>> gold, List<List<string>> got)
+    {
+        static List<List<string>> Distinct(List<List<string>> rows) => rows.GroupBy(r => string.Join('\u0001', r)).Select(g => g.First()).ToList();
+        if (got.Count == 0) return $"expected {gold.Count} rows, got none";
+        if (gold[0].Count != got[0].Count) return $"expected {gold[0].Count} columns, got {got[0].Count}";
+        var (a, b) = (Distinct(gold), Distinct(got));
+        return b.Count <= a.Count + 1000 && a.All(x => b.Any(y => BirdSame(y, x))) && b.All(y => a.Any(x => BirdSame(y, x))) ? null : $"rows differ ({a.Count} expected, {b.Count} returned)";
+    }
+
+    static async Task<(bool, string, string)> ScoreBirdAsync(Case c, string sql, string server)
+    {
+        var got = new List<List<string>>();
+        try
+        {
+            await using var conn = new SqlConnection(server + $"Database={c.Database};");
+            await conn.OpenAsync();
+            await using var transaction = (SqlTransaction)await conn.BeginTransactionAsync(); // never committed
+            await using var cmd = new SqlCommand(sql, conn, transaction) { CommandTimeout = 180 };
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) got.Add(Enumerable.Range(0, reader.FieldCount).Select(i => BirdValue(reader.GetValue(i))).ToList());
+        }
+        catch (SqlException e) { return (false, "SQL failed", e.Message); }
+        var difference = BirdCompare(c.expected, got);
+        static string Rows(List<List<string>> rows) => string.Join("\n", rows.Take(8).Select(r => string.Join(" | ", r)));
+        return difference == null ? (true, "same rows", null) : (false, difference, "expected:\n" + Rows(c.expected) + "\ngot:\n" + Rows(got));
     }
 
     sealed class Table
@@ -324,6 +438,7 @@ static class Eval
         text.AppendLine($"# SQL accuracy evaluation: {config}{(model == null ? "" : " (" + model + ")")}");
         text.AppendLine($"\nRun {DateTime.Now:yyyy-MM-dd HH:mm}. {outcomes.Count(o => o.Pass)} of {outcomes.Count} cases passed " +
                         $"({100.0 * outcomes.Count(o => o.Pass) / outcomes.Count:0}%).\n");
+        text.AppendLine($"Model: {string.Join(", ", outcomes.Where(o => o.Model != null).GroupBy(o => o.Model).Select(g => $"{g.Key} ({g.Count()})"))}.\n");
         text.AppendLine("| Skill | Passed | Median seconds | Median words outside code | Tool calls per case |");
         text.AppendLine("|---|---|---|---|---|");
         foreach (var group in outcomes.GroupBy(o => o.Skill).Append(outcomes.GroupBy(o => "all").Single()))

@@ -28,7 +28,10 @@ static class Schema
             SELECT s.name, o.name, o.type,
                    (SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)),
                    c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity, c.is_computed,
-                   CAST(CASE WHEN pk.column_id IS NULL THEN 0 ELSE 1 END AS bit), fk.target
+                   CAST(CASE WHEN pk.column_id IS NULL THEN 0 ELSE 1 END AS bit), fk.target,
+                   CASE WHEN c.collation_name <> CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS nvarchar(128)) THEN c.collation_name END,
+                   (SELECT CAST(e.value AS nvarchar(300)) FROM sys.extended_properties e
+                    WHERE e.class = 1 AND e.major_id = c.object_id AND e.minor_id = c.column_id AND e.name = 'MS_Description')
             FROM sys.objects o
             JOIN sys.schemas s ON s.schema_id = o.schema_id
             JOIN sys.columns c ON c.object_id = o.object_id
@@ -66,6 +69,8 @@ static class Schema
                 if (reader.GetBoolean(10)) text.Append(" IDENTITY");
                 if (reader.GetBoolean(11)) text.Append(" COMPUTED");
                 if (!reader.IsDBNull(13)) text.Append(" -> ").Append(reader.GetString(13));
+                if (!reader.IsDBNull(14)) text.Append(" COLLATE ").Append(reader.GetString(14));
+                if (!reader.IsDBNull(15)) text.Append("  -- ").Append(string.Join(' ', reader.GetString(15).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
                 text.AppendLine();
             }
 

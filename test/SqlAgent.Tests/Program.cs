@@ -1,7 +1,7 @@
 // dotnet run --project test/SqlAgent.Tests -- unit
 // dotnet run --project test/SqlAgent.Tests -- live [--server <dir>]
 // dotnet run --project test/SqlAgent.Tests -- eval [--config new|baseline|baseline-clean] [--server <dir>] [--model <alias>] [--local <ollama model>]
-//                                                  [--filter <id-part>] [--parallel 4] [--gold]
+//                                                  [--filter <id-part>] [--parallel 4] [--gold] [--large] [--bird]
 using SqlAgent.Tests;
 
 if (args.Length > 0 && args[0] == "unit") return UnitTests.Run();

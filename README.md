@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/afc9f2c6-9097-4ade-b110-2993879fa614
   <img alt="C#" src="https://img.shields.io/badge/C%23-.NET%2010-512BD4">
   <img alt="SQL Server" src="https://img.shields.io/badge/SQL%20Server-SSMS%2022-CC2927">
   <img alt="MCP" src="https://img.shields.io/badge/AI-MCP%20server-1D63D8">
-  <img alt="Accuracy test: 118 of 118" src="https://img.shields.io/badge/accuracy%20test-118%20of%20118-1F9D67">
+  <img alt="Public BIRD test: 468 of 500" src="https://img.shields.io/badge/public%20BIRD%20test-468%20of%20500-1F9D67">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey">
 </p>
 
@@ -82,29 +82,32 @@ It also fixes broken queries, explains why rows are missing, and answers from a 
 
 ## How good is it?
 
-One good answer proves nothing, so it takes a test: 118 questions about ties, missing values, double counting, month-end dates,
-nested categories and broken queries to repair.
+One good answer proves nothing, so it took a public test: [BIRD Mini-Dev](https://huggingface.co/datasets/birdsql/bird_mini_dev),
+500 questions on 11 databases. Other people wrote the questions and the right answers, so the test was not made to suit this tool.
 
-![118 of 118 SQL questions right with Claude, shown by skill](docs/media/accuracy.png)
+![468 of 500 public BIRD questions right, shown by database](docs/media/accuracy.png)
 
-**What makes the test hard to fool**
+**It got 468 of 500 right (93.6%)**, usually in about 12 seconds a question.
 
-- **Known answers.** The rows must match a reference query. Close doesn't count.
-- **A hidden second database.** 73 of the 79 harder questions are also scored on different data the assistant never sees, so a
-  lucky answer fails.
-- **Planted mistakes.** 71 believable wrong queries are fed to the scorer first. It has to reject every one.
+- **One try.** Each question was asked once, with the hint that comes with it. This is the first full run, and nothing was
+  tuned on the test.
+- **Strict scoring.** The rows must match the test's own answer. Six of the 32 misses had the right figures in a different
+  layout, and they still count as wrong. [Every miss is listed](test/eval/results/bird-mini-dev.md).
+- **For scale,** the test's authors [list 90.0%](https://huggingface.co/datasets/birdsql/bird_mini_dev) for Claude Opus 5.5 and
+  88.0% for GPT-6.1 Sol, each writing SQLite queries from one fixed prompt. This run used SQL Server, a newer model
+  (Claude Opus 5.6) and tools that let it check its work, so it is not an official ranking.
+- **What it can't show.** BIRD is public, so a model may have seen some of its questions before. Your own database will be
+  different too, so check answers that matter.
 
-**On the big company**, five more questions cover lost customers, late deliveries, profit by category, repeat buyers and store
-trends. The first try got 4 of 5: one answer had the right customers but was $4 off in $42.7 million, because SQL Server quietly
-rounds some sums. I fixed that in the assistant, and the next three tries got all 15 right.
-
-Claude got **118 of 118 in three full runs**, about 10 seconds a question. The last run was after the fix above. All the data is
-generated, so this doesn't prove the same score on your database. Every answer is published:
+**The store example** has its own smaller test on generated data, 118 questions, which is the one in the video. It got all
+118 right in three full runs, but its questions were written for this project, so trust the public score more. On five harder
+questions about the big company, the first try got 4: the fifth had the right customers but was $4 off in $42.7 million,
+because SQL Server quietly rounds some sums. After a fix, the next three tries got all 15 right. Every answer is published:
 [run 1](test/eval/results/new-first-run.md), [run 2](test/eval/results/new-second-run.md), [run 3](test/eval/results/new.md),
-[big company, first try](test/eval/results/new-large-first-run.md), [big company, after the fix](test/eval/results/new-large.md).
+[big company, first try](test/eval/results/new-large-first-run.md), [after the fix](test/eval/results/new-large.md).
 
-**No subscription?** It can also run on a free model on your own computer, but that makes far more mistakes. On the first 39
-questions, `qwen3:8b` got [18 right](test/eval/results/new-local-qwen3-8b.md) at about 47 seconds each. Claude got all 39.
+**No subscription?** It can also run on a free model on your own computer, but that makes far more mistakes. In an earlier,
+smaller test on sample data, `qwen3:8b` got [18 of 39 right](test/eval/results/new-local-qwen3-8b.md) at about 47 seconds each. Claude got all 39.
 
 ## Does it use my real data?
 
@@ -211,11 +214,16 @@ dotnet run --project test/SqlAgent.Tests -c Release -- live --server artifacts/m
 dotnet run --project test/SqlAgent.Tests -c Release -- eval --gold --quiet   # checks the test itself, no AI
 dotnet run --project test/SqlAgent.Tests -c Release -- eval         # uses Claude and the installed server
 
+# The public test: download the files listed at the top of test/public/load.py, load them, then:
+dotnet run --project test/SqlAgent.Tests -c Release -- eval --bird --gold --server <full path>/artifacts/mcp   # no AI
+dotnet run --project test/SqlAgent.Tests -c Release -- eval --bird --server <full path>/artifacts/mcp          # uses Claude
+
 # The big company: build it once (about 8 minutes, 1 GB) by running test/seed-retailchain.sql, then:
 dotnet run --project test/SqlAgent.Tests -c Release -- eval --large
 ```
 
-`live` drives the real MCP server over stdio. `eval` asks the 118 questions through the same code the pane uses.
+`live` drives the real MCP server over stdio. `eval` asks the 118 questions on generated data through the
+same code the pane uses, and `--bird` asks the 500 public ones.
 
 ## Known limits
 
@@ -227,3 +235,8 @@ dotnet run --project test/SqlAgent.Tests -c Release -- eval --large
 
 [MIT](LICENSE). Dependencies are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 This project is not affiliated with Anthropic or Microsoft.
+
+## Data
+
+The retail chain and the 118-question test use generated data. The 500-question test is
+[BIRD Mini-Dev](https://huggingface.co/datasets/birdsql/bird_mini_dev), CC BY-SA 4.0, and is not included here.
